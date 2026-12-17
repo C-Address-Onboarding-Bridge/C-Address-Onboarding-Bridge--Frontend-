@@ -6,21 +6,16 @@ import { clearAllSequenceCache } from "@/lib/sequenceManager";
 const G_SOURCE = Keypair.random().publicKey();
 const G_DEST = Keypair.random().publicKey();
 
-// Wallet signing goes through @creit.tech/stellar-wallets-kit; these are
-// local stand-ins for the former @stellar/freighter-api mocks.
-const freighter = {
-  signTransaction: vi.fn(),
-  isConnected: vi.fn(),
-  getAddress: vi.fn(),
-  getNetwork: vi.fn(),
-};
-
 // StellarWalletsKit mock — provides address lookup, network reporting, and
 // XDR passthrough signing so buildAndSubmitPayment can complete without a
-// real wallet extension.
-const kitGetAddress = vi.fn();
-const kitGetNetwork = vi.fn();
-const kitSignTransaction = vi.fn();
+// real wallet extension. stellar.ts reaches the wallet only through the kit
+// (#459), so these are the only wallet mocks (#1070). Hoisted because vi.mock
+// factories run before the module body.
+const { kitGetAddress, kitGetNetwork, kitSignTransaction } = vi.hoisted(() => ({
+  kitGetAddress: vi.fn(),
+  kitGetNetwork: vi.fn(),
+  kitSignTransaction: vi.fn(),
+}));
 
 vi.mock("@creit.tech/stellar-wallets-kit/sdk", () => ({
   StellarWalletsKit: {
@@ -93,20 +88,13 @@ describe("Sequence number consumption end-to-end", () => {
 
     // Kit: getAddress returns the source address (assertActiveAccountMatches).
     kitGetAddress.mockResolvedValue({ address: G_SOURCE });
-    // Kit: getNetwork returns the network the transaction was built for, so
-    // the pre-sign network guard never trips in these integration tests.
-    kitGetNetwork.mockImplementation(async () => ({ network: "TESTNET" }));
+    // Kit: the wallet starts on TESTNET, the network these tests build for.
+    // Tests that switch networks update this the way a user would, so the
+    // pre-sign network guard (#241) never trips here.
+    kitGetNetwork.mockResolvedValue({ network: "TESTNET" });
     // Kit: signTransaction echoes the XDR so TransactionBuilder.fromXDR can
     // reconstruct the real transaction for submission.
     kitSignTransaction.mockImplementation(async (xdr: string) => ({ signedTxXdr: xdr }));
-
-    vi.mocked(freighter.signTransaction).mockImplementation(async (xdr: string) => ({
-      signedTxXdr: xdr,
-      signerAddress: G_SOURCE,
-    }));
-    // buildAndSubmitPayment refuses to build for anything but Freighter's
-    // active account. (#287)
-    vi.mocked(freighter.getAddress).mockResolvedValue({ address: G_SOURCE } as never);
   });
 
   afterEach(() => {
@@ -142,15 +130,16 @@ describe("Sequence number consumption end-to-end", () => {
     expect(submitted[2].sequence).toBe("103");
   });
 
-  // #290: switching Freighter's network inside the 30s TTL used to build the
+  // #290: switching the wallet's network inside the 30s TTL used to build the
   // second transaction from the *other* chain's cached sequence — a
   // near-guaranteed tx_bad_seq that only reproduced intermittently.
   it("does not carry a testnet sequence into a mainnet transaction", async () => {
     await buildAndSubmitPayment(G_SOURCE, G_DEST, "10", "XLM", "TESTNET");
     expect(submitted[0]).toEqual({ network: "TESTNET", sequence: "101" });
 
-    // User flips Freighter to mainnet, well inside the cache TTL.
+    // User flips the wallet to mainnet, well inside the cache TTL.
     vi.advanceTimersByTime(5_000);
+    kitGetNetwork.mockResolvedValue({ network: "PUBLIC" });
     await buildAndSubmitPayment(G_SOURCE, G_DEST, "10", "XLM", "PUBLIC");
 
     expect(submitted[1]).toEqual({ network: "PUBLIC", sequence: "5001" });
@@ -160,6 +149,7 @@ describe("Sequence number consumption end-to-end", () => {
     expect(loadAccountCalls).toContain("PUBLIC");
 
     // Switching back continues the testnet series where it left off.
+    kitGetNetwork.mockResolvedValue({ network: "TESTNET" });
     await buildAndSubmitPayment(G_SOURCE, G_DEST, "10", "XLM", "TESTNET");
     expect(submitted[2]).toEqual({ network: "TESTNET", sequence: "102" });
   });

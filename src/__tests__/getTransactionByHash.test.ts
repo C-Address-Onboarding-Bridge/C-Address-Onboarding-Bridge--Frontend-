@@ -1,14 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-// @stellar/freighter-api is a transitive dep of @creit.tech/stellar-wallets-kit
-// and may not be hoisted; mock it so importing stellar.ts doesn't fail. Only
-// getTransactionByHash is tested, and it never touches the wallet kit.
-vi.mock("@stellar/freighter-api", () => ({
-  getNetwork: vi.fn(),
-  getAddress: vi.fn(),
-  signTransaction: vi.fn(),
-  isConnected: vi.fn(),
-}));
+// Only getTransactionByHash is tested, and it never touches the wallet kit;
+// the kit is stubbed so importing stellar.ts stays side-effect free.
 vi.mock("@creit.tech/stellar-wallets-kit/sdk", () => ({
   StellarWalletsKit: { init: vi.fn(), getAddress: vi.fn(), getNetwork: vi.fn(), signTransaction: vi.fn() },
 }));
