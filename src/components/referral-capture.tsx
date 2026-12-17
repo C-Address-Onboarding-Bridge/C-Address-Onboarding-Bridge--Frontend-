@@ -19,8 +19,8 @@ export function ReferralCapture() {
       window.history.replaceState(window.history.state, "", stripped);
     }
     // Capture is a one-time, mount-only side effect per page load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
 
   return null;
 }

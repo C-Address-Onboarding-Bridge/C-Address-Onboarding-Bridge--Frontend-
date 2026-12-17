@@ -217,7 +217,7 @@ export default function BridgePage() {
         : asset === "XLM"
           ? Number(availableBalance) - Number(getAccountMinimumBalance(activeBalances ?? undefined))
           : Number(availableBalance),
-    [availableBalance, asset]
+    [activeBalances, availableBalance, asset]
   );
 
   const insufficientBalance =
@@ -795,7 +795,13 @@ export default function BridgePage() {
                       {balanceError}
                     </p>
                   )}
+                  {fundingLinkError && (
+                    <p className="text-xs text-[var(--error)] mt-1" role="alert">
+                      This funding link couldn&apos;t be read: {fundingLinkError}
+                    </p>
+                  )}
                   {networkMismatch && isConnected && (
+
                     <p className="text-xs text-[var(--warning)] mt-1" role="alert">
                       ⚠️ This funding link is for {fundingLinkNetwork}. Your wallet is on {network}. Ensure the address and amounts are correct before sending.
                     </p>

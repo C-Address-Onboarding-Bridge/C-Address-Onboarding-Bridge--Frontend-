@@ -83,8 +83,9 @@ export default function ClaimsPanel({ address, network, isNetworkSupported }: Cl
         setLoadedKey(targetKey);
       }
     },
-    [flagEnabled, canPoll, address, network, isNetworkSupported]
+    [flagEnabled, canPoll, address, network, isNetworkSupported, targetKey]
   );
+
 
   useEffect(() => {
     if (!flagEnabled || !canPoll || !address || !isNetworkSupported) {

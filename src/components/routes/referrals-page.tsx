@@ -190,11 +190,16 @@ export default function ReferralsPage() {
                   >
                     {copyStatus === "copied" ? (
                       <Check className="w-4 h-4 text-[var(--success)]" />
+                    ) : copyStatus === "error" ? (
+                      <X className="w-4 h-4 text-[var(--error)]" />
                     ) : (
                       <Copy className="w-4 h-4" />
                     )}
                   </button>
                 </div>
+                {copyStatus === "error" && (
+                  <p className="text-xs text-[var(--error)] mt-1.5">Copy failed — check clipboard permissions</p>
+                )}
                 <LiveRegion message={copyAnnouncement} />
               </div>
 
@@ -204,6 +209,7 @@ export default function ReferralsPage() {
                     Couldn&apos;t generate QR code.
                   </div>
                 ) : qrDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a locally generated data: URL; next/image has nothing to optimise or cache
                   <img
                     src={qrDataUrl}
                     alt="QR code for your referral link"
@@ -220,7 +226,62 @@ export default function ReferralsPage() {
               </div>
             </div>
           </section>
+
+          {/* Stats cards and chart, dropped by accident in the #881 QR fix. */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+            <div className="card p-5">
+              <div className="flex items-center gap-2 mb-1">
+                <TrendingUp className="w-4 h-4 text-[var(--primary-light)]" />
+                <span className="text-xs text-[var(--text-muted)]">Referred volume</span>
+              </div>
+              <div className="text-2xl font-bold" data-testid="referred-volume">
+                {formatReferralAmount(stats.referredVolume)}
+              </div>
+            </div>
+            <div className="card p-5">
+              <div className="flex items-center gap-2 mb-1">
+                <Users className="w-4 h-4 text-[var(--secondary)]" />
+                <span className="text-xs text-[var(--text-muted)]">Referred transactions</span>
+              </div>
+              <div className="text-2xl font-bold" data-testid="referred-count">
+                {stats.referredTransactionCount}
+              </div>
+            </div>
+            <div className="card p-5">
+              <div className="flex items-center gap-2 mb-1">
+                <Coins className="w-4 h-4 text-[var(--accent)]" />
+                <span className="text-xs text-[var(--text-muted)]">Accrued referral fees</span>
+              </div>
+              <div className="text-2xl font-bold" data-testid="accrued-fees">
+                {formatReferralAmount(stats.accruedFees)}
+              </div>
+            </div>
+          </div>
+
+          <section aria-labelledby="referral-chart-heading" className="card p-5">
+            <h2 id="referral-chart-heading" className="font-semibold mb-4">
+              Referred volume over time
+            </h2>
+
+            {!hasReferralActivity(stats) ? (
+              <div className="p-10 text-center" data-testid="referrals-empty-state">
+                <p className="text-sm text-[var(--text-muted)]">
+                  No referrals yet. Share your link above — referred volume and fees will show up here once
+                  someone funds a C-address through it.
+                </p>
+              </div>
+            ) : (
+              <BarChart
+                buckets={volumeBuckets}
+                valueOf={(bucket) => bucket.volume}
+                formatValue={formatReferralAmount}
+                ariaLabel="Referred volume over time"
+                color="var(--primary)"
+              />
+            )}
+          </section>
         </>
+
       )}
     </div>
   );

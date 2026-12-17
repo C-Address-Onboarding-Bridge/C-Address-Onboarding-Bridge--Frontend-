@@ -37,7 +37,9 @@ function makeRequest(body: Record<string, unknown>, headers: Record<string, stri
 
 describe("POST /api/onramp/redirect-url (#934)", () => {
   beforeEach(() => {
+    resetRateLimits();
     process.env.NEXT_PUBLIC_MOONPAY_API_KEY = "test-moonpay-key";
+
     process.env.MOONPAY_SECRET_KEY = "test-moonpay-secret";
     process.env.NEXT_PUBLIC_TRANSAK_API_KEY = "test-transak-key";
     process.env.TRANSAK_SECRET_KEY = "test-transak-secret";

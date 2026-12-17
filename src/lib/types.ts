@@ -191,17 +191,31 @@ export const BRIDGE_CONTRACT_ID = process.env.NEXT_PUBLIC_BRIDGE_CONTRACT_ID || 
 export const MAX_BATCH_RECIPIENTS = 100;
 
 /**
+ * Parses a `NEXT_PUBLIC_STELLAR_NETWORK` value. This is the only parser for
+ * that variable: `APP_NETWORK` below and `getNetwork()` in `network.ts` (the
+ * per-network storage buckets) both go through it, so the network shown in
+ * the UI and the bucket data is stored in can never disagree. (#693)
+ *
+ * `"PUBLIC"` or `"MAINNET"` (any case, surrounding whitespace ignored) selects
+ * mainnet. Anything else, including an unset or misspelled value, falls back
+ * to `"TESTNET"` so misconfigured deployments never silently send real funds
+ * on mainnet.
+ */
+export function parseAppNetwork(raw: string | undefined): "PUBLIC" | "TESTNET" {
+  const value = raw?.trim().toUpperCase();
+  return value === "PUBLIC" || value === "MAINNET" ? "PUBLIC" : "TESTNET";
+}
+
+/**
  * The Stellar network the app connects to. Driven by the `NEXT_PUBLIC_STELLAR_NETWORK`
- * environment variable. Any value other than `"PUBLIC"` (exact, case-sensitive)
- * falls back to `"TESTNET"` so misconfigured deployments never silently send
- * real funds on mainnet.
+ * environment variable via {@link parseAppNetwork}; defaults to `"TESTNET"`.
  *
  * Set in your .env.local:
  *   NEXT_PUBLIC_STELLAR_NETWORK=PUBLIC   # mainnet
  *   NEXT_PUBLIC_STELLAR_NETWORK=TESTNET  # testnet (default)
  */
-export const APP_NETWORK: "PUBLIC" | "TESTNET" =
-  process.env.NEXT_PUBLIC_STELLAR_NETWORK === "PUBLIC" ? "PUBLIC" : "TESTNET";
+export const APP_NETWORK: "PUBLIC" | "TESTNET" = parseAppNetwork(process.env.NEXT_PUBLIC_STELLAR_NETWORK);
+
 
 /**
  * The exchanges shown on /cex.

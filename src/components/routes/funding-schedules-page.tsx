@@ -29,6 +29,17 @@ import { APP_NETWORK } from "@/lib/types";
 const SCHEDULE_NETWORKS: Array<"TESTNET" | "PUBLIC"> = ["TESTNET", "PUBLIC"];
 
 /**
+ * A schedule is stored with, and only listed on, its own network (#693). When
+ * the user picks the other one, say where it went instead of letting it vanish
+ * from the list without explanation.
+ */
+function otherNetworkSuffix(network: "TESTNET" | "PUBLIC"): string {
+  if (network === APP_NETWORK) return "";
+  const name = network === "PUBLIC" ? "mainnet" : "testnet";
+  return ` It's a ${name} schedule, so it's listed only when the app runs on ${name}.`;
+}
+
+/**
  * Recurring funding schedules page (#557).
  *
  * Lets the user save a recurring "fund this C-address" reminder. There is no
@@ -115,7 +126,7 @@ export default function FundingSchedulesPage() {
     setNewAmount("");
     setNewNetwork(APP_NETWORK);
     refresh();
-    setNotice(`Saved "${created.label}".`);
+    setNotice(`Saved "${created.label}".${otherNetworkSuffix(created.network)}`);
   };
 
   const startEdit = (schedule: FundingSchedule) => {
@@ -150,7 +161,8 @@ export default function FundingSchedulesPage() {
     setEditingId(null);
     setEditError(null);
     refresh();
-    setNotice(`Updated "${validation.label}".`);
+    setNotice(`Updated "${validation.label}".${otherNetworkSuffix(editNetwork)}`);
+
   };
 
   const handleDelete = (schedule: FundingSchedule) => {

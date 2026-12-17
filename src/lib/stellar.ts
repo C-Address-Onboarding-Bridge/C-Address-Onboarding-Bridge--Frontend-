@@ -1,8 +1,6 @@
 import {
   TransactionBuilder,
-  Operation,
   BASE_FEE,
-  Networks,
   Asset,
   Horizon,
   rpc,
@@ -13,7 +11,7 @@ import {
   Address,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { isValidContract, isValidEd25519PublicKey } from "./strkey";
+import { isValidEd25519PublicKey } from "./strkey";
 import {
   BRIDGE_CONTRACT_ID,
   HORIZON_URL,
@@ -2335,25 +2333,8 @@ export async function getRebateVolume(address: string, network: StellarNetwork):
     const volume = Number(native);
     return Number.isFinite(volume) ? volume : null;
   } catch (error) {
-    console.debug("getRebateVolume failed", error);
+    console.warn("getRebateVolume failed", error);
+
     return null;
   }
-}
-
-/**
- * Looks a transaction up by hash. When the link names a network only that one
- * is tried; otherwise the wallet's network is tried first, then the other. (#717, #853)
- */
-export async function findTransactionByHash(
-  hash: string,
-  walletNetwork: StellarNetwork,
-  linkNetwork?: StellarNetwork | null
-): Promise<TransactionDetails | null> {
-  const other: StellarNetwork = walletNetwork === "PUBLIC" ? "TESTNET" : "PUBLIC";
-  const order: StellarNetwork[] = linkNetwork ? [linkNetwork] : [walletNetwork, other];
-  for (const net of order) {
-    const result = await getTransactionByHash(hash, net);
-    if (result) return result;
-  }
-  return null;
 }

@@ -72,7 +72,7 @@ export function useInactivityTimeout(options: UseInactivityTimeoutOptions = {}) 
         timeoutMs
       );
     },
-    [timeoutMs, onWarning, onTimeout]
+    [timeoutMs, onWarning, onTimeout, setInactivityState]
   );
 
   // Explicit re-confirmation (e.g. "I'm still here" or a wallet re-sign)
@@ -88,7 +88,8 @@ export function useInactivityTimeout(options: UseInactivityTimeoutOptions = {}) 
         : { lastActivityAt: Date.now(), isTimedOut: false, isWarning: false, reauthRequired: false }
     );
     resetTimeout();
-  }, [resetTimeout]);
+  }, [resetTimeout, setInactivityState]);
+
 
   // onWarning/onTimeout are held in refs so the mount effect below can have
   // a stable, empty-ish dependency list: callers frequently pass inline

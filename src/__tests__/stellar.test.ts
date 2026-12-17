@@ -9,8 +9,8 @@ import {
   clearAccountBalancesCache,
   getHorizonServer,
   simulatePayment,
-  findTransactionByHash,
 } from "@/lib/stellar";
+
 import { HORIZON_URL } from "@/lib/types";
 
 // Horizon's network call is the only thing stubbed; every other SDK export

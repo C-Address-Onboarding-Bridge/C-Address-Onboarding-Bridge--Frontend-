@@ -1,7 +1,7 @@
 # Dependabot configuration for automated dependency updates.
 #
 # This app handles wallet integration and financial transactions via
-# @stellar/freighter-api and @stellar/stellar-sdk — a known-vulnerable
+# @creit.tech/stellar-wallets-kit and @stellar/stellar-sdk — a known-vulnerable
 # transitive dependency here is a materially higher-stakes risk than in a
 # typical marketing site.  Weekly PRs ensure both direct and transitive
 # dependencies are kept current and any advisories surface promptly. (#243)
@@ -31,3 +31,25 @@ updates:
     commit-message:
       prefix: "chore(deps)"
       include: scope
+
+  # Workflow actions are pinned to full commit SHAs (with the version in a
+  # trailing comment) in .github/workflows/. Dependabot bumps the SHA and the
+  # comment together, so a deprecated major or a security fix arrives as a
+  # reviewed PR instead of breaking CI on GitHub's schedule.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: UTC
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore(ci)"
+

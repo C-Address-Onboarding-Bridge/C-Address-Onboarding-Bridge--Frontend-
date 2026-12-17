@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   TELEMETRY_CONSENT_KEY,
-  TELEMETRY_FIRST_VISIT_KEY,
-  TELEMETRY_STORAGE_KEY,
+
   getConsentStatus,
   setConsentStatus,
   isFirstVisit,

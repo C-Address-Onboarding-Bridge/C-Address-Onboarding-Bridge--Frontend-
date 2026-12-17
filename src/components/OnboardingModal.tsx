@@ -78,10 +78,13 @@ export function OnboardingModal({
   const currentStep = stepOverride?.open === isOpen
     ? stepOverride.step
     : (isOpen ? resumedStep ?? initialStep : initialStep);
-  const setCurrentStep = (step: number | ((previous: number) => number)) => {
-    const next = typeof step === 'function' ? step(currentStep) : step;
-    setStepOverride({ step: next, open: isOpen });
-  };
+  const setCurrentStep = useCallback(
+    (step: number | ((previous: number) => number)) => {
+      const next = typeof step === 'function' ? step(currentStep) : step;
+      setStepOverride({ step: next, open: isOpen });
+    },
+    [currentStep, isOpen],
+  );
 
   // Persist progress on every step change so a skip + reopen resumes here.
   // Writing "completed" on finish is what keeps the flow from auto-reopening,
@@ -122,7 +125,7 @@ export function OnboardingModal({
         setCurrentStep(target);
       }
     },
-    [onOption, onNavigate, complete, currentStep, steps.length],
+    [onOption, onNavigate, complete, currentStep, steps.length, setCurrentStep],
   );
 
   const handleNext = useCallback(() => {
@@ -131,13 +134,14 @@ export function OnboardingModal({
     } else {
       complete();
     }
-  }, [currentStep, steps.length, complete]);
+  }, [currentStep, steps.length, complete, setCurrentStep]);
 
   const handleBack = useCallback(() => {
     if (currentStep > 0) {
       setCurrentStep((prev) => prev - 1);
     }
-  }, [currentStep]);
+  }, [currentStep, setCurrentStep]);
+
 
   // --- Focus management (#913) ------------------------------------------------
   // Move focus into the dialog when it opens, trap Tab within it, and restore

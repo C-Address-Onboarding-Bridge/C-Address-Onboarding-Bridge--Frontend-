@@ -24,6 +24,13 @@
  * may belong to someone else or not exist. Storage is keyed per network, and
  * any pre-existing unscoped list is migrated once into the current network's
  * bucket on first read.
+ *
+ * A schedule is always written to the bucket for its own `network` field, not
+ * the bucket of whatever network the build is configured for, and a bucket is
+ * only ever read back as schedules for that bucket's network. Choosing PUBLIC
+ * for a schedule on a testnet build therefore files it under mainnet, where it
+ * is listed, notified and linked only once the app runs on mainnet. Entries
+ * misfiled by older builds are moved to their own bucket on read. (#693)
  */
 import { validateBatchAddress, validateBatchAmount } from "./batchFunding";
 import { isCAddress, isValidStellarAmount } from "./stellar";
@@ -31,7 +38,7 @@ import { hasControlChars } from "./profile";
 import { addNotification } from "./notifications";
 import { FUNDING_LINK_ASSETS, buildFundingLink, type FundingLinkAsset } from "./fundingLink";
 import { ROUTES } from "./routes";
-import { getNetwork, toLinkNetwork, type StellarNetwork } from "./network";
+import { fromLinkNetwork, getNetwork, toLinkNetwork, type StellarNetwork } from "./network";
 
 /** Same budget as a recipient label (`RECIPIENT_LABEL_MAX_LENGTH` in addressBook.ts). */
 export const SCHEDULE_LABEL_MAX_LENGTH = 32;
@@ -251,13 +258,8 @@ function migrateLegacySchedules(store: Storage, network: StellarNetwork): void {
   }
 }
 
-function readRaw(): unknown[] {
-  const store = storage();
-  if (!store) return [];
-
-  const network = getNetwork();
-  migrateLegacySchedules(store, network);
-
+/** Raw entries of one network's bucket, unvalidated. */
+function readBucketRaw(store: Storage, network: StellarNetwork): unknown[] {
   let raw: string | null;
   try {
     raw = store.getItem(fundingSchedulesStorageKey(network));
@@ -274,15 +276,62 @@ function readRaw(): unknown[] {
   }
 }
 
-function persist(schedules: FundingSchedule[]): boolean {
-  const store = storage();
-  if (!store) return false;
+/** Valid schedules in `network`'s bucket whose own network matches it. */
+function readBucket(store: Storage, network: StellarNetwork): FundingSchedule[] {
+  const linkNetwork = toLinkNetwork(network);
+  return readBucketRaw(store, network)
+    .filter(isRenderableSchedule)
+    .filter((s) => s.network === linkNetwork);
+}
+
+function writeBucket(store: Storage, network: StellarNetwork, schedules: FundingSchedule[]): boolean {
   try {
-    store.setItem(fundingSchedulesStorageKey(getNetwork()), JSON.stringify(schedules));
+    store.setItem(fundingSchedulesStorageKey(network), JSON.stringify(schedules));
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Moves schedules whose `network` doesn't match the bucket they sit in (saved
+ * by builds before #693 was enforced on write) into their own network's
+ * bucket, so they are neither shown on the wrong network nor dropped by the
+ * next write to this bucket.
+ */
+function relocateMisfiledSchedules(store: Storage, network: StellarNetwork): void {
+  const linkNetwork = toLinkNetwork(network);
+  const valid = readBucketRaw(store, network).filter(isRenderableSchedule);
+  const misfiled = valid.filter((s) => s.network !== linkNetwork);
+  if (misfiled.length === 0) return;
+
+  const otherNetwork: StellarNetwork = network === "mainnet" ? "testnet" : "mainnet";
+  const other = readBucket(store, otherNetwork);
+  const otherIds = new Set(other.map((s) => s.id));
+  const moved = [...other, ...misfiled.filter((s) => !otherIds.has(s.id))].slice(0, MAX_FUNDING_SCHEDULES);
+
+
+  // Only drop them from this bucket once they are safely in the other one.
+  if (!writeBucket(store, otherNetwork, moved)) return;
+  writeBucket(store, network, valid.filter((s) => s.network === linkNetwork));
+}
+
+/** The active network's schedules, after one-time migration/repair. */
+function readActive(): FundingSchedule[] {
+  const store = storage();
+  if (!store) return [];
+
+  const network = getNetwork();
+  migrateLegacySchedules(store, network);
+  relocateMisfiledSchedules(store, network);
+  return readBucket(store, network);
+}
+
+/** Writes the active network's bucket. */
+function persist(schedules: FundingSchedule[]): boolean {
+  const store = storage();
+  if (!store) return false;
+  return writeBucket(store, getNetwork(), schedules);
 }
 
 function createScheduleId(): string {
@@ -342,9 +391,13 @@ export function formatFrequency(frequency: FundingFrequency): string {
   }
 }
 
-/** Reads the saved schedules, dropping any entry that fails re-validation. */
+/**
+ * Reads the saved schedules for the active network (`getNetwork()`), dropping
+ * any entry that fails re-validation. Schedules for the other network are
+ * never returned. (#693)
+ */
 export function loadFundingSchedules(): FundingSchedule[] {
-  return readRaw().filter(isRenderableSchedule);
+  return readActive();
 }
 
 /**
@@ -353,6 +406,10 @@ export function loadFundingSchedules(): FundingSchedule[] {
  * deterministic tests; callers scheduling "starting today" can omit it.
  * Returns null when validation fails, the schedule cap
  * (`MAX_FUNDING_SCHEDULES`) is already reached, or the write failed.
+ *
+ * The schedule is stored in the bucket for `network`. When that isn't the
+ * active network it won't appear in `loadFundingSchedules()` until the app
+ * runs on that network. (#693)
  */
 export function createFundingSchedule(
   rawLabel: string,
@@ -366,7 +423,13 @@ export function createFundingSchedule(
   const result = validateFundingSchedule(rawLabel, rawTargetAddress, rawAmount, asset, frequency);
   if (!result.ok) return null;
 
-  const existing = loadFundingSchedules();
+  const store = storage();
+  if (!store) return null;
+  // Runs the active bucket's migration/repair first, so the target bucket's
+  // count below includes anything that is about to be moved into it.
+  readActive();
+  const bucket = fromLinkNetwork(network);
+  const existing = readBucket(store, bucket);
   if (existing.length >= MAX_FUNDING_SCHEDULES) return null;
 
   const now = Date.now();
@@ -385,7 +448,7 @@ export function createFundingSchedule(
     paused: false,
   };
 
-  if (!persist([...existing, schedule])) return null;
+  if (!writeBucket(store, bucket, [...existing, schedule])) return null;
   return schedule;
 }
 
@@ -395,6 +458,9 @@ export function createFundingSchedule(
  * cadence in place); everything else about `nextRunAt`/`paused` is left
  * untouched. Returns false when validation fails, the id doesn't exist, or
  * the write failed.
+ *
+ * Changing the network moves the schedule to that network's bucket (#693),
+ * so it leaves the active list; this fails if that bucket is already full.
  */
 export function updateFundingSchedule(
   id: string,
@@ -426,12 +492,25 @@ export function updateFundingSchedule(
     updatedAt: Date.now(),
   };
 
+  const targetBucket = fromLinkNetwork(updated.network);
+  if (targetBucket !== getNetwork()) {
+    const store = storage();
+    if (!store) return false;
+    const target = readBucket(store, targetBucket);
+    if (target.length >= MAX_FUNDING_SCHEDULES) return false;
+    // Add to the new bucket before removing from this one, so a failed write
+    // can't lose the schedule.
+    if (!writeBucket(store, targetBucket, [...target, updated])) return false;
+    return persist(existing.filter((s) => s.id !== id));
+  }
+
   const next = [...existing];
   next[index] = updated;
   return persist(next);
 }
 
-/** Removes a schedule by id. Returns false if the id wasn't found or the write failed. */
+/** Removes a schedule by id.
+ Returns false if the id wasn't found or the write failed. */
 export function deleteFundingSchedule(id: string): boolean {
   const existing = loadFundingSchedules();
   const next = existing.filter((s) => s.id !== id);

@@ -5,7 +5,6 @@ import { useHydrated } from "@/hooks/useHydrated";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Clock,
@@ -88,7 +87,8 @@ export default function TransactionDetailPage({
     return () => {
       cancelled = true;
     };
-  }, [hash, walletNetwork, linkNetwork, tick]);
+  }, [hash, walletNetwork, linkNetwork, requestKey, tick]);
+
 
   // A well-formed hash that Horizon hasn't ingested yet is still in flight —
   // keep polling until it lands or the user leaves, but only when SSE is unavailable. (#474)

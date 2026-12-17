@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, FileUp, Loader2, X } from "lucide-react";
 import {
   MAX_BATCH_RECIPIENTS,
@@ -70,11 +70,6 @@ export function BatchFundingForm({ onSubmit, estimateFee, disabled = false }: Ba
     return `${rowLabel}, ${validLabel}.`;
   }, [invalidRows.length, parsed.parseErrors.length, validRows.length]);
   const debouncedErrorSummary = useDebounce(errorSummary, 500);
-  const [errorAnnouncement, setErrorAnnouncement] = useState("");
-
-  useEffect(() => {
-    setErrorAnnouncement(debouncedErrorSummary);
-  }, [debouncedErrorSummary]);
 
   const handleTextChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setRawText(e.target.value);
@@ -157,6 +152,8 @@ export function BatchFundingForm({ onSubmit, estimateFee, disabled = false }: Ba
   return (
     <div data-testid="batch-funding-form">
       <LiveRegion message={announcement} />
+      <LiveRegion message={debouncedErrorSummary} />
+
 
       {phase === "input" && (
         <div className="space-y-4">
