@@ -19,6 +19,21 @@ updates:
     # noise while still keeping dependencies current.  Major version bumps open
     # a separate PR each so they can be reviewed individually.
     groups:
+      # next, eslint-config-next and @next/* must move together:
+      # src/__tests__/next-version-advisories.test.ts (#848) requires them to
+      # share next's major.minor and keeps next at or above a patched floor
+      # (a floor, not an exact pin, so these bumps — often security releases —
+      # pass). Listed first so it wins over `non-breaking`, and covers majors
+      # too so a Next major never lands as three separate, failing PRs.
+      next:
+        patterns:
+          - next
+          - eslint-config-next
+          - "@next/*"
+        update-types:
+          - major
+          - minor
+          - patch
       non-breaking:
         update-types:
           - minor

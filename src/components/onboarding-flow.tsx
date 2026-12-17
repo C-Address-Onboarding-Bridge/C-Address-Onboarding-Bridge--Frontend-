@@ -8,6 +8,7 @@ import OnboardingModal, {
   type OnboardingStep,
 } from "@/components/OnboardingModal";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useOptionalTelemetry } from "@/contexts/TelemetryContext";
 
 /**
  * localStorage key that gates the guided flow. A stored value of "completed"
@@ -138,7 +139,11 @@ export default function OnboardingFlow() {
       // Storage unavailable — treat as first visit.
     }
   }
-  const isOpen = openOverride ?? (hydrated && !completed);
+  // First-visit surfaces are sequenced: while the telemetry consent prompt is
+  // up, the guided flow waits, so there is only ever one `aria-modal` dialog
+  // on screen. Once consent is answered the flow opens as usual.
+  const consentPromptOpen = useOptionalTelemetry()?.isConsentPromptOpen ?? false;
+  const isOpen = !consentPromptOpen && (openOverride ?? (hydrated && !completed));
   const setIsOpen = (open: boolean) => setOpenOverride(open);
   const [chosenRoute, setChosenRoute] = useState<{
     label: string;

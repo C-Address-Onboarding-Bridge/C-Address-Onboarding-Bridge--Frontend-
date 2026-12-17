@@ -17,6 +17,12 @@ interface TelemetryContextType {
   setConsent: (consent: TelemetryConsent) => void;
   isFirstVisit: boolean;
   isEnabled: boolean;
+  /**
+   * True while the first-visit consent prompt is on screen. Other first-visit
+   * surfaces (the guided onboarding modal) wait for this to clear so the user
+   * never faces two stacked `aria-modal` dialogs at once.
+   */
+  isConsentPromptOpen: boolean;
   captureEvent: (eventName: string, properties?: Record<string, unknown>) => void;
 }
 
@@ -35,6 +41,8 @@ export function TelemetryProvider({ children }: TelemetryProviderProps) {
   const enabled = consentOverride !== null
     ? consentOverride === "granted"
     : hydrated ? isTelemetryEnabled() : false;
+  // Mirrors the prompt's own visibility rule (pending consent on a first visit).
+  const consentPromptOpen = hydrated && consent === "pending" && firstVisit;
 
   const handleSetConsent = (newConsent: TelemetryConsent) => {
     setConsentStatus(newConsent);
@@ -52,6 +60,7 @@ export function TelemetryProvider({ children }: TelemetryProviderProps) {
     setConsent: handleSetConsent,
     isFirstVisit: firstVisit,
     isEnabled: enabled,
+    isConsentPromptOpen: consentPromptOpen,
     captureEvent,
   };
 
@@ -60,9 +69,18 @@ export function TelemetryProvider({ children }: TelemetryProviderProps) {
   return (
     <TelemetryContext.Provider value={value}>
       {children}
-      {hydrated && consent === "pending" && <TelemetryConsentPrompt />}
+      {consentPromptOpen && <TelemetryConsentPrompt />}
     </TelemetryContext.Provider>
   );
+}
+
+/**
+ * Like `useTelemetry`, but returns `undefined` instead of throwing when there
+ * is no provider. For components (e.g. the landing page's onboarding flow)
+ * that also render outside the app chrome, such as in isolated tests.
+ */
+export function useOptionalTelemetry(): TelemetryContextType | undefined {
+  return useContext(TelemetryContext);
 }
 
 export function useTelemetry() {

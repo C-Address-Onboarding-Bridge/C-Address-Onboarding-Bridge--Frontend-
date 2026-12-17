@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Coins, Copy, Loader2, Share2, TrendingUp, Users, X } from "lucide-react";
+import { Check, Coins, Copy, Loader2, Share2, TrendingUp, Users } from "lucide-react";
 import QRCode from "qrcode";
 import { useWallet } from "@/components/wallet-provider";
 import LiveRegion from "@/components/live-region";
@@ -219,6 +219,93 @@ export default function ReferralsPage() {
                 )}
               </div>
             </div>
+          </section>
+
+          <section aria-labelledby="referral-stats-heading" className="mb-6">
+            <h2 id="referral-stats-heading" className="sr-only">
+              Referral stats
+            </h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="card p-5">
+                <dt className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1.5">
+                  <TrendingUp aria-hidden="true" className="w-3.5 h-3.5 text-[var(--primary-light)]" />
+                  Referred volume
+                </dt>
+                <dd className="text-2xl font-bold" data-testid="referred-volume">
+                  {formatReferralAmount(stats.referredVolume)}
+                </dd>
+              </div>
+              <div className="card p-5">
+                <dt className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1.5">
+                  <Users aria-hidden="true" className="w-3.5 h-3.5 text-[var(--primary-light)]" />
+                  Referred transactions
+                </dt>
+                <dd className="text-2xl font-bold" data-testid="referred-count">
+                  {stats.referredTransactionCount.toLocaleString()}
+                </dd>
+              </div>
+              <div className="card p-5">
+                <dt className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1.5">
+                  <Coins aria-hidden="true" className="w-3.5 h-3.5 text-[var(--primary-light)]" />
+                  Accrued fees
+                </dt>
+                <dd className="text-2xl font-bold" data-testid="accrued-fees">
+                  {formatReferralAmount(stats.accruedFees)}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section aria-labelledby="referral-volume-heading" className="card p-6">
+            <h2 id="referral-volume-heading" className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <TrendingUp aria-hidden="true" className="w-4 h-4 text-[var(--primary-light)]" />
+              Referred volume over time
+            </h2>
+
+            {!hasReferralActivity(stats) || volumeBuckets.length === 0 ? (
+              <div className="p-10 text-center" data-testid="referrals-empty-state">
+                <p className="font-medium mb-1">No referred activity yet</p>
+                <p className="text-sm text-[var(--text-muted)]">
+                  Share your link above — volume funded through it will show up here.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="mb-4">
+                  <BarChart
+                    buckets={volumeBuckets}
+                    valueOf={(bucket) => bucket.volume}
+                    formatValue={formatReferralAmount}
+                    ariaLabel="Referred volume over time"
+                    color="var(--primary)"
+                  />
+                </div>
+
+                {/* Accessible alternative to the chart, as on the dashboard
+                    analytics (#479): a table screen readers can navigate. */}
+                <table className="w-full text-xs" aria-label="Referred volume by day">
+                  <caption className="sr-only">Daily referred volume</caption>
+                  <thead>
+                    <tr className="text-left text-[var(--text-muted)] border-b border-[var(--border)]">
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Date
+                      </th>
+                      <th scope="col" className="py-2 font-medium">
+                        Referred volume
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {volumeBuckets.map((bucket) => (
+                      <tr key={bucket.date}>
+                        <td className="py-1.5 pr-3">{bucket.label}</td>
+                        <td className="py-1.5">{formatReferralAmount(bucket.volume)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
           </section>
         </>
       )}
