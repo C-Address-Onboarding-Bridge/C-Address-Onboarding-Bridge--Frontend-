@@ -50,13 +50,16 @@ CI runs the following blocking gates on every push and pull request. Run each lo
 |---|---|---|
 | Lockfile sync | `npx npm@10 install --package-lock-only --ignore-scripts` | Fails if `package-lock.json` differs from what npm 10 would write |
 | Audit | `npm audit --audit-level=high` | Fails on high or critical vulnerabilities |
-| Lint | `npm run lint` | Runs ESLint to enforce code style and catch errors |
+| Lint | `npm run lint` | Runs ESLint with `--max-warnings=0`: a warning (unused variable, missing hook dependency, stray `console.log`, `any`) fails the check just like an error |
 | Typecheck | `npm run typecheck` | Runs TypeScript type checking with `tsc --noEmit` |
 | Test | `npm run test` | Runs the Vitest test suite with coverage |
 | Build | `ENFORCE_BUDGET=true npm run build` | Produces a production build and enforces the bundle budget |
 | E2E | `npx playwright install --with-deps && npm run test:e2e` | Runs the Playwright end-to-end suite |
 
 All of these must pass before opening a pull request.
+
+**Lint warnings fail CI.** `npm run lint` is `eslint --max-warnings=0`, so CI, the pre-commit hook and your editor all use the same gate. Rules such as `react-hooks/exhaustive-deps` and `no-console` stay at `"warn"` in `eslint.config.mjs` only so editors show them as warnings; they still fail the build. If a warning really is a false positive, silence it on that line with a reason, for example `// eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only effect`, instead of a file-wide disable.
+
 
 > **Lockfile gotcha:** running `npm install` with npm 11 rewrites `package-lock.json` differently from npm 10 and fails the lockfile-sync check. If that happens, regenerate it with `npx npm@10 install --package-lock-only --ignore-scripts` and commit the result.
 

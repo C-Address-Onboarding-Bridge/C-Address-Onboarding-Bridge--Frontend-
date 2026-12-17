@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useHealthStatus } from '@/hooks/useHealthStatus';
 import { getStatusMessage } from '@/lib/api';
 
@@ -18,16 +18,16 @@ import { getStatusMessage } from '@/lib/api';
 
 export function StatusBanner() {
   const { health, isDegraded } = useHealthStatus();
-  const [dismissed, setDismissed] = useState(false);
-
   const message = getStatusMessage(health);
   const severity = health?.status === 'unhealthy' ? 'error' : 'warning';
 
-  // Reset the dismissal whenever the severity or message changes so a later,
-  // worse state is shown again instead of staying hidden until reload (#711).
-  useEffect(() => {
-    setDismissed(false);
-  }, [severity, message]);
+  // Dismissal is keyed to the severity and message it was made for, so a
+  // later, worse state is shown again instead of staying hidden until reload
+  // (#711). Deriving it avoids resetting state from an effect.
+  const bannerKey = `${severity}:${message}`;
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const dismissed = dismissedKey === bannerKey;
+
 
   const isVisible = isDegraded && !dismissed;
 
@@ -61,7 +61,7 @@ export function StatusBanner() {
           </div>
         </div>
         <button
-          onClick={() => setDismissed(true)}
+          onClick={() => setDismissedKey(bannerKey)}
           className={`flex-shrink-0 ml-4 inline-flex ${
             severity === 'error'
               ? 'text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900'

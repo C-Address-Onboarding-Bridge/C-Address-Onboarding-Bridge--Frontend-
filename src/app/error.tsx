@@ -26,7 +26,9 @@ export default function Error({
   useEffect(() => {
     const context = error.digest ? `app-error:${error.digest}` : "app-error";
     handleError(error, context);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is only readable after mount; reading it during render would mismatch hydration
     setInFlight(readInFlightTransaction());
+
   }, [error]);
 
   const parsed = parseError(error);
