@@ -100,4 +100,22 @@ describe("proxyToBackend", () => {
     const response = await proxyToBackend(otherIpRequest, "/locks");
     expect(response.status).toBe(200);
   });
+
+  it("returns 504 when fetch rejects with TimeoutError or AbortError (#1093)", async () => {
+    const { proxyToBackend } = await import("../backendProxy");
+
+    for (const errorName of ["TimeoutError", "AbortError"]) {
+      const err = new Error("Request timed out");
+      err.name = errorName;
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(err));
+
+      const response = await proxyToBackend(
+        makeRequest("http://localhost/api/backend/locks", { headers: { "x-forwarded-for": `10.0.0.${errorName === "TimeoutError" ? 1 : 2}` } }),
+        "/locks"
+      );
+      expect(response.status).toBe(504);
+      const body = await response.json();
+      expect(body.error).toBe("Backend request timed out.");
+    }
+  });
 });

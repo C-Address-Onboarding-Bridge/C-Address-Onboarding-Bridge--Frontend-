@@ -137,8 +137,8 @@ export async function proxyToBackend(request: Request, backendPath: string): Pro
   } catch (error) {
     console.error("Backend proxy error:", error);
 
-    // Check if it's a timeout
-    if (error instanceof Error && error.name === "AbortError") {
+    // Check if it's a timeout (AbortSignal.timeout rejects with TimeoutError; AbortController rejects with AbortError)
+    if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
       return NextResponse.json(
         { error: "Backend request timed out." },
         { status: 504 }
