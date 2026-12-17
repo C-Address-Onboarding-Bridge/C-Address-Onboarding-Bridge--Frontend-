@@ -54,7 +54,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, workflow, and tes
    | `NEXT_PUBLIC_MOONPAY_API_KEY` | For onramp | From [Moonpay dashboard](https://buy.moonpay.com) |
    | `NEXT_PUBLIC_TRANSAK_API_KEY` | For onramp | From [Transak dashboard](https://global.transak.com) |
    | `NEXT_PUBLIC_CEX_BRIDGE_DEPOSIT_ADDRESS` | No | CEX bridge deposit address shown in the CEX routing UI |
-   | `WIDGET_ALLOWED_ORIGINS` | No | Comma-separated allowed origins for the embeddable widget |
+   | `WIDGET_ALLOWED_ORIGINS` | To embed the widget | Server-only. Comma-separated **exact origins** (e.g. `https://your-dapp.com`; no paths, trailing slashes or wildcards — invalid entries are dropped) allowed to frame `/widget` and be trusted as its `parentOrigin`. Empty means no external site can embed the widget. See [docs/embedding.md](docs/embedding.md) |
    | `NEXT_PUBLIC_ENABLE_SW` | No | Set to `true` to enable the service worker for asset caching |
    | `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL for sitemap/robots. Defaults to `http://localhost:3000` |
    | `NEXT_PUBLIC_TRANSACTION_STATUS_URL` | No | Override the transaction status polling URL. Defaults to `/api/transactions` |

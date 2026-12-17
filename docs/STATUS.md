@@ -18,7 +18,7 @@ The status system automatically polls the API health endpoint and shows contextu
 1. **API Client** (`src/lib/api.ts`) — Fetches health status and classifies errors
 2. **Health Hook** (`src/hooks/useHealthStatus.ts`) — Polls at regular intervals
 3. **Status Banner** (`src/components/status-banner.tsx`) — Displays user-facing messages
-4. **Error Classification** — Distinguishes service, wallet, network, and user errors
+4. **Error Classification** (`classifyError` in `src/lib/api.ts`) — Buckets errors into wallet, network, service or unknown
 
 ### Health Endpoint
 
@@ -69,39 +69,54 @@ A banner at the top of the page shows:
 
 ### Banner Messaging
 
-Contextual messages based on which services are down:
+The banner body is the string returned by `getStatusMessage(health)`
+(`src/lib/api.ts`). There are only these outcomes:
 
-- **Horizon down:** "Network service is experiencing issues"
-- **Soroban RPC down:** "Smart contract service is experiencing issues"
-- **Circuit breaker open:** "Submissions are temporarily paused for safety"
+| `health.status` | Banner text |
+| --- | --- |
+| `healthy` | none — `getStatusMessage` returns `null` |
+| `degraded`, some services not `up` | `Service degradation detected: <services>. Features may be slower.` |
+| `degraded`, every service `up` | `Service degradation detected. Features may be slower.` |
+| `unhealthy` | `Service is currently unavailable. Please try again later.` |
+
+`<services>` is the comma-separated list of `health.services` keys whose state
+is not `up`, with underscores replaced by spaces — e.g.
+`Service degradation detected: horizon, soroban rpc. Features may be slower.`
+
+There is no per-service copy (e.g. a separate Horizon or Soroban message), and
+nothing reads `health.circuitBreakers` to produce a circuit-breaker message: an
+open circuit only shows up in the banner if the backend also reports an
+overall `degraded`/`unhealthy` status.
 
 ### Error Classification
 
-When an operation fails, the error message differs by cause:
+`classifyError(error)` (`src/lib/api.ts`) maps a caught error to a coarse
+category. It takes **one argument** and returns a bare string — it does not
+read the health status and does not produce a message:
 
-**Service Error:**
+```typescript
+export type ErrorCategory = 'wallet' | 'network' | 'service' | 'unknown';
+export function classifyError(error: unknown): ErrorCategory;
 ```
-"Service is experiencing issues. Please try again soon."
-```
-Shown when timeouts, connection errors, or network issues occur during degradation.
 
-**Wallet Error:**
-```
-"Please check your wallet connection and try again."
-```
-Shown for wallet-related failures (not connected, signature rejected, etc).
+It lower-cases the error's `name`, `code` and `message` and matches substrings,
+in this order (first match wins):
 
-**Network Error:**
-```
-"Network issue detected. Please check your connection."
-```
-Shown for network connectivity problems.
+| Category | Matches on |
+| --- | --- |
+| `wallet` | `wallet`, `freighter`, `user rejected`, `user denied`, `rejected by user`, `not connected`, `no account` |
+| `network` | `network`, `timeout`, `timed out`, `offline`, `fetch failed`, `failed to fetch` |
+| `service` | `service`, `unavailable`, `horizon`, `soroban`, `rpc`, `500`, `502`, `503` |
+| `unknown` | anything else |
 
-**User Error:**
-```
-"Invalid address" / "Insufficient balance" / etc.
-```
-Shown for validation failures (user's problem, not service problem).
+Wallet is checked first so a wallet error that mentions the network (e.g.
+"Network changed in Freighter") is still classified as `wallet`.
+
+There is no `user` category: validation failures (invalid address,
+insufficient balance, …) are handled by the form validators before a request
+is made, and fall through to `unknown` if they ever reach `classifyError`.
+Choosing the user-facing copy for each category is the caller's job — see
+[In Error Messages](#in-error-messages).
 
 ## Implementation
 
@@ -139,44 +154,41 @@ Adjust these for different detection/response times:
 
 ### In Components
 
-The status is available everywhere via the hook:
+The hook returns `{ health, isDegraded, isLoading, error, refresh }`:
 
-```typescript
+```tsx
 import { useHealthStatus } from '@/hooks/useHealthStatus';
-import { classifyError } from '@/lib/api';
 
 export function MyComponent() {
   const { health, isDegraded } = useHealthStatus();
 
-  try {
-    // ... API call
-  } catch (error) {
-    const classified = classifyError(error, health);
-    showError(classified.message); // User-friendly message
-  }
-
   if (isDegraded) {
     return <div>Service is slow right now...</div>;
   }
+  // `health` is null until the first check completes.
+  return null;
 }
 ```
 
 ### In Error Messages
 
-Always use the `classifyError` utility:
+`classifyError` returns an `ErrorCategory` string; map it to your own copy:
 
 ```typescript
-import { classifyError } from '@/lib/api';
-import { useHealthStatus } from '@/hooks/useHealthStatus';
+import { classifyError, type ErrorCategory } from '@/lib/api';
 
-const { health } = useHealthStatus();
+const MESSAGES: Record<ErrorCategory, string> = {
+  wallet: 'Please check your wallet connection and try again.',
+  network: 'Network issue detected. Please check your connection.',
+  service: 'Service is experiencing issues. Please try again soon.',
+  unknown: 'Something went wrong. Please try again.',
+};
 
 try {
   await submitTransaction();
 } catch (error) {
-  const { type, message } = classifyError(error, health);
-  // type: 'service' | 'wallet' | 'network' | 'user' | 'unknown'
-  // message: user-friendly explanation
+  const category = classifyError(error); // 'wallet' | 'network' | 'service' | 'unknown'
+  showError(MESSAGES[category]);
 }
 ```
 
@@ -184,63 +196,74 @@ try {
 
 ### Manual Testing
 
-1. **Simulate degraded service:**
+There are no in-browser debug hooks (no `window.__MOCK_HEALTH__`,
+`__HEALTH_STATUS__` or `__HEALTH_REFETCH__`). To simulate degradation, point
+`NEXT_PUBLIC_API_URL` at a stub that serves `GET /health`:
+
+1. **Run a stub health endpoint** (this one uses Node; any server works):
    ```bash
-   # In browser console:
-   window.__MOCK_HEALTH__ = {
-     status: 'degraded',
-     services: { horizon: 'degraded', soroban_rpc: 'up', api: 'up' }
-   };
+   node -e '
+   require("http").createServer((req, res) => {
+     res.writeHead(200, {
+       "Content-Type": "application/json",
+       "Access-Control-Allow-Origin": "*",
+       "Access-Control-Allow-Headers": "Content-Type",
+     });
+     res.end(JSON.stringify({
+       status: "degraded",
+       timestamp: new Date().toISOString(),
+       dependencies: { horizon: "degraded", soroban_rpc: "up", api: "up" },
+       circuits: {},
+     }));
+   }).listen(4000);
+   '
    ```
+   Use `status: "unhealthy"` for the red banner, or stop the stub entirely —
+   an unreachable endpoint is reported as `unhealthy` after one retry.
 
-2. **Test banner dismissal:**
-   - Trigger degradation, see yellow banner
-   - Click X to dismiss
-   - Wait 5 seconds for auto-recovery
-   - Banner should stay gone until next poll shows degradation
+2. **Start the app against it:**
+   ```bash
+   NEXT_PUBLIC_API_URL=http://localhost:4000 npm run dev
+   ```
+   `NEXT_PUBLIC_*` values are inlined at build time, so restart the dev server
+   after changing it.
 
-3. **Test error messages:**
-   - Trigger different error types (timeout, invalid address, etc.)
-   - Verify message matches error cause
+3. **Test banner dismissal:**
+   - Wait ~2 seconds for the first poll and see the yellow banner
+   - Click X to dismiss — it stays hidden until the severity or message changes
+   - Switch the stub back to `status: "ok"`; after the next poll (30 s) and
+     the 5-second retain window, `isDegraded` clears
 
 ### Automated Tests
 
-The `useHealthStatus` hook has comprehensive tests in `src/__tests__/useHealthStatus.test.ts`:
-
-- Detects degraded and unhealthy states
-- Retains status after recovery
-- Handles fetch errors as degraded
-- Respects poll interval and initial delay
-- Cleans up timers on unmount
-- Allows manual refetch
+- `src/__tests__/useHealthStatus.test.ts` — degraded/unhealthy detection,
+  retaining status after recovery, fetch errors, poll interval and initial
+  delay, timer cleanup on unmount, manual refresh
+- `src/__tests__/useHealthStatus.polling.test.ts` — polling cadence across
+  state transitions and tab visibility changes
+- `src/__tests__/health-status-retry.test.ts` — the single retry in
+  `getHealthStatus` and its `unhealthy` fallback
 
 Run tests:
 
 ```bash
-npm run test -- useHealthStatus.test.ts
+npm run test -- useHealthStatus health-status-retry
 ```
 
 ## Monitoring
 
 To observe health status in production:
 
-1. **Browser DevTools Console:**
-   ```javascript
-   // Check latest health status
-   window.__HEALTH_STATUS__
-   
-   // Manually refetch
-   window.__HEALTH_REFETCH__()
-   ```
+1. **Network tab:** look for `GET <NEXT_PUBLIC_API_URL>/health` requests every
+   30 seconds while the tab is visible (polling pauses while it is hidden and
+   re-checks immediately when it becomes visible again).
 
-2. **Network Tab:**
-   Look for `GET /health` requests every 30 seconds
+2. **React DevTools:** inspect the `StatusBanner` component's
+   `useHealthStatus` hook state (`health`, `isDegraded`, `error`).
 
-3. **Analytics:**
-   Track `isDegraded` events in your analytics tool
-
-4. **Logs:**
-   Health status changes are logged to console in development
+3. **Console:** status changes are not logged. The only console output is a
+   `console.error` from `getHealthStatus` when a health request fails
+   (`Failed to fetch health status, retrying: …` / `… after retry: …`).
 
 ## Future Improvements
 
