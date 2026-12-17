@@ -23,7 +23,7 @@ Thank you for contributing to C-Address Bridge. This guide covers the setup, wor
    cp .env.example .env.local
    ```
 
-   See `.env.example` (committed to the repo) for every variable and its description, and the [README environment table](README.md#getting-started) for full documentation. The minimum set to start the dev server:
+   See `.env.example` (committed to the repo) for every variable and its description, [docs/ENVIRONMENT_VARIABLES.md](docs/ENVIRONMENT_VARIABLES.md) for the public vs. server-only visibility matrix, and the [README environment table](README.md#getting-started) for full documentation. The minimum set to start the dev server:
 
    | Variable | Required | Description |
    |---|---|---|
