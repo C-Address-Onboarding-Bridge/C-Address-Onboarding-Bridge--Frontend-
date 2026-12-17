@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
 import fs from "fs";
 import path from "path";
+// Relative import (not `@/`): next.config.ts is loaded outside the app's
+// module resolution, so tsconfig path aliases aren't available here.
+import { getInitialJSBudgetBytes } from "./src/lib/performance";
 
 /**
  * Build configuration (#332).
@@ -33,17 +36,6 @@ import path from "path";
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
-
-/**
- * Initial JS budget for the client entrypoint, in bytes.
- *
- * 700 KB is a **ratchet, not a target**: the largest route currently loads
- * 675 KB of JavaScript on first render. The Stellar SDK remains available in a
- * deferred chunk and is fetched only when a Stellar network/transaction
- * operation needs it.
- */
-const initialJsBudgetBytes =
-  Number(process.env.NEXT_PUBLIC_INITIAL_JS_BUDGET_KB ?? "700") * 1024;
 
 // The transaction-only SDK chunk exceeds the initial route budget. Keep a
 // separate 1 MB per-asset ceiling so lazy transaction code doesn't trip it.
@@ -173,6 +165,16 @@ const nextConfig: NextConfig = {
         net: false,
         tls: false,
       };
+
+      // Initial JS budget for the client entrypoint, in bytes (#1059). Resolved
+      // by the shared, validated helper in src/lib/performance.ts — default
+      // 700 KB, and a non-numeric/zero/negative override falls back to it, so
+      // NEXT_PUBLIC_INITIAL_JS_BUDGET_KB=abc can't produce a NaN limit that
+      // silently disables the budget. Read here (not at module load) so the
+      // value reflects the environment the build actually runs with. The
+      // Stellar SDK stays in a deferred chunk fetched only when a Stellar
+      // network/transaction operation needs it.
+      const initialJsBudgetBytes = getInitialJSBudgetBytes();
 
       config.performance = {
         ...config.performance,
