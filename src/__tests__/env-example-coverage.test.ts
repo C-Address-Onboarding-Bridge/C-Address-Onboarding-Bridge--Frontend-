@@ -25,10 +25,14 @@ function collectSourceFiles(dir: string): string[] {
     const full = join(dir, entry);
     const stat = statSync(full);
     if (stat.isDirectory()) {
-      // Skip node_modules and .next
-      if (entry === "node_modules" || entry === ".next") continue;
+      // Skip node_modules, .next and test directories — tests (including this
+      // one) mention placeholder names like process.env.VARNAME in comments.
+      if (entry === "node_modules" || entry === ".next" || entry === "__tests__") continue;
       results.push(...collectSourceFiles(full));
-    } else if (entry.endsWith(".ts") || entry.endsWith(".tsx")) {
+    } else if (
+      (entry.endsWith(".ts") || entry.endsWith(".tsx")) &&
+      !/\.(test|spec)\.tsx?$/.test(entry)
+    ) {
       results.push(full);
     }
   }

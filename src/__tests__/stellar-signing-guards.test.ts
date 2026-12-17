@@ -2,7 +2,7 @@
  * Tests for the signing-time security guards added in issues #241 and #242.
  *
  * #241 — A fresh network check happens immediately before signTransaction so a
- *         network switch in Freighter between page-load and the "Confirm" click
+ *         network switch in the wallet between page-load and the "Confirm" click
  *         aborts with a clear error rather than signing on the wrong chain.
  *
  * #242 — A runtime shape guard rejects a missing or non-string `signedTxXdr`
@@ -21,30 +21,23 @@ const G_DEST = Keypair.random().publicKey();
 
 // ─── Module mocks ────────────────────────────────────────────────────────────
 
-// Wallet signing goes through @creit.tech/stellar-wallets-kit; these are
-// local stand-ins for the former @stellar/freighter-api mocks.
-const freighter = {
-  signTransaction: vi.fn(),
-  isConnected: vi.fn(),
-  getAddress: vi.fn(),
-  getNetwork: vi.fn(),
-};
+// Since #459 stellar.ts reaches the wallet only through the Stellar Wallets
+// Kit, so the kit itself is the mock every case drives (#1070). These must be
+// hoisted: vi.mock factories run before the module body.
+const { kitGetAddress, kitGetNetwork, kitSignTransaction } = vi.hoisted(() => ({
+  kitGetAddress: vi.fn(),
+  kitGetNetwork: vi.fn(),
+  kitSignTransaction: vi.fn(),
+}));
 
-// Since #459 stellar.ts reaches the wallet through the Stellar Wallets Kit.
-// Model the kit with Freighter selected: each call delegates to the mocked
-// freighter-api above, so the Freighter mocks below still drive every case.
-vi.mock("@creit.tech/stellar-wallets-kit/sdk", async () => {
-  const api = await import("@stellar/freighter-api");
-  return {
-    StellarWalletsKit: {
-      init: vi.fn(),
-      getAddress: () => api.getAddress(),
-      getNetwork: () => api.getNetwork(),
-      signTransaction: (xdr: string, opts: { networkPassphrase?: string }) =>
-        api.signTransaction(xdr, opts),
-    },
-  };
-});
+vi.mock("@creit.tech/stellar-wallets-kit/sdk", () => ({
+  StellarWalletsKit: {
+    init: vi.fn(),
+    getAddress: kitGetAddress,
+    getNetwork: kitGetNetwork,
+    signTransaction: kitSignTransaction,
+  },
+}));
 vi.mock("@creit.tech/stellar-wallets-kit/modules/freighter", () => ({
   FreighterModule: class {},
 }));
@@ -65,14 +58,6 @@ vi.mock("@creit.tech/stellar-wallets-kit/modules/rabet", () => ({
 // submit a real transaction.  The sequence/balances/fee values just need to be
 // plausible; we are not testing the transaction building logic here.
 vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
-
-/**
- * TODO(next-bounty): the tests marked `.skip` in this file assert behaviour that
- * was never finished (or was lost in a bad merge) during the first bounty
- * programme. They are skipped -- not deleted -- so the next programme has an
- * exact worklist: un-skip one, make it pass, repeat. Nothing here was rewritten
- * to fit the current implementation.
- */
   const actual = await importOriginal<typeof import("@stellar/stellar-sdk")>();
   return {
     ...actual,
@@ -97,13 +82,13 @@ vi.mock("@stellar/stellar-sdk", async (importOriginal) => {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const signTransaction = vi.mocked(freighter.signTransaction);
-const getNetwork = vi.mocked(freighter.getNetwork);
-const getAddress = vi.mocked(freighter.getAddress);
+const signTransaction = kitSignTransaction;
+const getNetwork = kitGetNetwork;
+const getAddress = kitGetAddress;
 
-/** Make Freighter report a given network string. */
-function mockFreighterNetwork(network: string) {
-  getNetwork.mockResolvedValue({ network, networkPassphrase: "" } as never);
+/** Make the wallet report a given network string. */
+function mockWalletNetwork(network: string) {
+  getNetwork.mockResolvedValue({ network, networkPassphrase: "" });
 }
 
 /** Valid sign result that echoes the XDR back (no actual signing needed). */
@@ -118,10 +103,13 @@ function mockValidSign() {
 
 beforeEach(() => {
   clearAllSequenceCache();
-  vi.clearAllMocks();
+  // mockReset (not just clear) so no implementation leaks between tests.
+  kitGetAddress.mockReset();
+  kitGetNetwork.mockReset();
+  kitSignTransaction.mockReset();
   // By default the active account matches the source address so
   // assertActiveAccountMatches (#287) doesn't interfere with these tests.
-  getAddress.mockResolvedValue({ address: G_SOURCE } as never);
+  getAddress.mockResolvedValue({ address: G_SOURCE });
 });
 
 afterEach(() => {
@@ -131,8 +119,8 @@ afterEach(() => {
 // ─── #241: fresh network check immediately before signing ────────────────────
 
 describe("#241 — fresh network check before signing", () => {
-  it("proceeds normally when Freighter network matches the transaction network", async () => {
-    mockFreighterNetwork("TESTNET");
+  it("proceeds normally when the wallet network matches the transaction network", async () => {
+    mockWalletNetwork("TESTNET");
     mockValidSign();
 
     const result = await buildAndSubmitPayment(
@@ -148,9 +136,9 @@ describe("#241 — fresh network check before signing", () => {
     expect(signTransaction).toHaveBeenCalledOnce();
   });
 
-  it("aborts with a clear error when Freighter has switched to a different supported network", async () => {
-    // Transaction is built for TESTNET, but Freighter is now on PUBLIC.
-    mockFreighterNetwork("PUBLIC");
+  it("aborts with a clear error when the wallet has switched to a different supported network", async () => {
+    // Transaction is built for TESTNET, but the wallet is now on PUBLIC.
+    mockWalletNetwork("PUBLIC");
     mockValidSign();
 
     await expect(
@@ -161,8 +149,8 @@ describe("#241 — fresh network check before signing", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("aborts when Freighter reports an unsupported network (e.g. FUTURENET)", async () => {
-    mockFreighterNetwork("FUTURENET");
+  it("aborts when the wallet reports an unsupported network (e.g. FUTURENET)", async () => {
+    mockWalletNetwork("FUTURENET");
     mockValidSign();
 
     await expect(
@@ -172,8 +160,8 @@ describe("#241 — fresh network check before signing", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("aborts when the network cannot be read from Freighter (UNKNOWN)", async () => {
-    getNetwork.mockRejectedValue(new Error("Freighter is locked"));
+  it("aborts when the network cannot be read from the wallet (UNKNOWN)", async () => {
+    getNetwork.mockRejectedValue(new Error("Wallet is locked"));
     mockValidSign();
 
     await expect(
@@ -183,31 +171,31 @@ describe("#241 — fresh network check before signing", () => {
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("aborts when Freighter resolves with no network data (#650: fail closed)", async () => {
-    getNetwork.mockResolvedValue(undefined as never);
+  it("aborts when the wallet resolves with no network data (#650: fail closed)", async () => {
+    getNetwork.mockResolvedValue(undefined);
     mockValidSign();
 
     await expect(
       buildAndSubmitPayment(G_SOURCE, G_DEST, "10", "XLM", "TESTNET")
-    ).rejects.toThrow(/Network changed in Freighter/);
+    ).rejects.toThrow(/Network changed in your wallet/);
 
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
-  it("aborts when Freighter reports an empty network name (#650: fail closed)", async () => {
-    mockFreighterNetwork("");
+  it("aborts when the wallet reports an empty network name (#650: fail closed)", async () => {
+    mockWalletNetwork("");
     mockValidSign();
 
     await expect(
       buildAndSubmitPayment(G_SOURCE, G_DEST, "10", "XLM", "TESTNET")
-    ).rejects.toThrow(/Network changed in Freighter/);
+    ).rejects.toThrow(/Network changed in your wallet/);
 
     expect(signTransaction).not.toHaveBeenCalled();
   });
 
   it("error message names both the expected and actual networks", async () => {
-    // Built for TESTNET; Freighter now says PUBLIC.
-    mockFreighterNetwork("PUBLIC");
+    // Built for TESTNET; the wallet now says PUBLIC.
+    mockWalletNetwork("PUBLIC");
 
     const error = await buildAndSubmitPayment(
       G_SOURCE,
@@ -223,7 +211,7 @@ describe("#241 — fresh network check before signing", () => {
   });
 
   it("error message tells the user to retry", async () => {
-    mockFreighterNetwork("PUBLIC");
+    mockWalletNetwork("PUBLIC");
 
     const error = await buildAndSubmitPayment(
       G_SOURCE,
@@ -242,7 +230,7 @@ describe("#241 — fresh network check before signing", () => {
 describe("#242 — runtime shape guard on signedTxXdr", () => {
   beforeEach(() => {
     // Make the network check pass so we reach the signing step.
-    mockFreighterNetwork("TESTNET");
+    mockWalletNetwork("TESTNET");
   });
 
   it("proceeds normally when signedTxXdr is a non-empty string", async () => {
@@ -349,7 +337,7 @@ describe("#242 — runtime shape guard on signedTxXdr", () => {
 
 describe("#929 — signPreparedTransaction rejects an unsafe prepared transaction", () => {
   beforeEach(() => {
-    mockFreighterNetwork("TESTNET");
+    mockWalletNetwork("TESTNET");
     mockValidSign();
   });
 

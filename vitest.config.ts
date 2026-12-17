@@ -1,6 +1,32 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+
+/**
+ * Vite's `vite:client-inject` plugin rewrites `process.env.NODE_ENV` in any
+ * non-SSR module that mentions it, parsing the file as plain JavaScript. In
+ * this jsdom setup it sees our TypeScript source *before* the TS transform, so
+ * every module containing that literal (src/lib/stellar.ts,
+ * src/hooks/useHealthStatus.ts, …) failed to load with "oxc transform error",
+ * taking every suite that imports them down too (#1070).
+ *
+ * Test-only fix: read NODE_ENV through an equivalent bracket access so the
+ * client-inject pass never fires. App code keeps the literal
+ * `process.env.NODE_ENV`, which Next.js needs to inline at build time (e.g. so
+ * the e2e wallet hook in stellar.ts is compiled out of production bundles).
+ */
+function keepNodeEnvFromClientInject(): Plugin {
+  return {
+    name: 'test:keep-node-env-from-client-inject',
+    enforce: 'pre',
+    transform(code, id) {
+      const file = id.split('?')[0];
+      if (!/\/src\/.*\.(ts|tsx)$/.test(file) || !code.includes('process.env.NODE_ENV')) return;
+      return { code: code.replace(/\bprocess\.env\.NODE_ENV\b/g, 'process.env["NODE_ENV"]'), map: null };
+    },
+  };
+}
 
 /**
  * Vitest configuration (#332).
@@ -11,20 +37,13 @@ import react from '@vitejs/plugin-react';
  * collect with "Failed to resolve import".
  */
 export default defineConfig({
-  plugins: [react()],
+  plugins: [keepNodeEnvFromClientInject(), react()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      // @stellar/freighter-api is a transitive dep of @creit.tech/stellar-wallets-kit
-      // and may not be hoisted to the top-level node_modules. Point Vite at the
-      // nested copy so imports from src/lib/stellar.ts resolve in test runs.
-      '@stellar/freighter-api': fileURLToPath(
-        new URL('./node_modules/@creit.tech/stellar-wallets-kit/node_modules/@stellar/freighter-api', import.meta.url)
-      ),
-      // @stellar/freighter-api is not installed (the app moved to
-      // @creit.tech/stellar-wallets-kit). Stub it so tests that indirectly
-      // import stellar.ts don't fail to collect. (#920 / pre-existing)
-      '@stellar/freighter-api': fileURLToPath(new URL('./src/__tests__/helpers/freighter-api-stub.ts', import.meta.url)),
+      // No alias for @stellar/freighter-api: the app reaches wallets only
+      // through @creit.tech/stellar-wallets-kit (#459, #846), so a reintroduced
+      // import must fail loudly instead of resolving to a stub (#1070).
     },
   },
   test: {
