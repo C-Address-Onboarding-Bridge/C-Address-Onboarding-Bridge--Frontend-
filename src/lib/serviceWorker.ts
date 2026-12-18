@@ -144,6 +144,7 @@ export function isServiceWorkerEnabled(): boolean {
 
 interface NavigatorLike {
   serviceWorker?: {
+    getRegistrations?(): Promise<readonly { active?: { scriptURL: string } | null; waiting?: { scriptURL: string } | null; installing?: { scriptURL: string } | null; unregister(): Promise<boolean> }[]>;
     register(url: string, options?: { scope?: string }): Promise<ServiceWorkerRegistration>;
   };
 }
@@ -162,7 +163,12 @@ export function isServiceWorkerSupported(nav: NavigatorLike | undefined = typeof
 export async function registerServiceWorker(
   nav: NavigatorLike | undefined = typeof navigator === "undefined" ? undefined : navigator,
 ): Promise<ServiceWorkerRegistration | null> {
-  if (!isServiceWorkerEnabled() || !isServiceWorkerSupported(nav)) {
+  if (!isServiceWorkerSupported(nav)) {
+    return null;
+  }
+  if (!isServiceWorkerEnabled()) {
+    // Flag off: retire any worker installed while it was on (#1118).
+    await unregisterServiceWorkers(nav);
     return null;
   }
   try {
@@ -172,4 +178,29 @@ export async function registerServiceWorker(
     // functional without a worker.
     return null;
   }
+}
+
+/**
+ * Unregisters every registration whose script is {@link SW_SCRIPT_URL} and
+ * deletes this app's caches. Never throws.
+ */
+export async function unregisterServiceWorkers(
+  nav: NavigatorLike | undefined = typeof navigator === "undefined" ? undefined : navigator,
+): Promise<number> {
+  let removed = 0;
+  try {
+    const regs = (await nav?.serviceWorker?.getRegistrations?.()) ?? [];
+    for (const reg of regs) {
+      const worker = reg.active ?? reg.waiting ?? reg.installing;
+      if (!worker || new URL(worker.scriptURL, "http://localhost").pathname !== SW_SCRIPT_URL) continue;
+      if (await reg.unregister()) removed += 1;
+    }
+    if (typeof caches !== "undefined") {
+      const names = await caches.keys();
+      await Promise.all(names.filter((n) => n.startsWith(SW_CACHE_PREFIX)).map((n) => caches.delete(n)));
+    }
+  } catch {
+    // Best effort: the app works without cleanup.
+  }
+  return removed;
 }
