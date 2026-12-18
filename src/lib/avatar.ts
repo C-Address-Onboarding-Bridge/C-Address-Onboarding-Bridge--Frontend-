@@ -269,9 +269,11 @@ export function removeAvatar(address: string | null | undefined): void {
 
 /**
  * Two-character fallback shown when no avatar is set. Stellar addresses are
- * base32 so the leading characters ("GA", "CB", …) are stable and readable.
+ * base32 and the leading characters are near-constant ("GA".."GD" for every
+ * ed25519 key), so we use the two characters after that prefix, which vary
+ * per account. (#1116)
  */
 export function avatarInitials(address: string | null | undefined): string {
   if (!address) return "?";
-  return address.slice(0, 2).toUpperCase();
+  return (address.length > 3 ? address.slice(2, 4) : address.slice(0, 2)).toUpperCase();
 }
