@@ -96,3 +96,7 @@ npm test -- src/__tests__/session.test.ts src/__tests__/avatar.test.ts
 # Poll behaviour while the tab is hidden
 npm test -- src/__tests__/pollingVisibility.test.ts
 ```
+
+## Retiring a broken service worker
+
+When `NEXT_PUBLIC_ENABLE_SW` is not `true`, the registrar calls `unregisterServiceWorkers()` on load. It unregisters every registration whose script is `/sw.js` and deletes caches starting with `c-address-bridge-`. To retire a broken worker, redeploy with the flag off; each browser cleans up on its next visit (the old worker may serve that one page load).
