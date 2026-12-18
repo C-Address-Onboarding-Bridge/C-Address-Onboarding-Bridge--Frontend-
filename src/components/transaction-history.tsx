@@ -7,6 +7,7 @@ import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import LiveRegion from "@/components/live-region";
 import TransactionExportControl from "@/components/transaction-export";
+import VirtualList from "@/components/virtual-list";
 
 /** Placeholder rows shown while `useDelayedLoading` gates the skeleton's visibility. */
 const SKELETON_ROW_COUNT = 3;
@@ -611,7 +612,11 @@ function TransactionHistory({ transactions, loading, network, address, onClaim }
           <p className="text-sm text-[var(--text-muted)]">No transactions match the current filter.</p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--border)]">{items}</div>
+        <VirtualList
+          items={items}
+          label="Transaction history"
+          className="divide-y divide-[var(--border)]"
+        />
       )}
 
       <div className="p-4 border-t border-[var(--border)]">

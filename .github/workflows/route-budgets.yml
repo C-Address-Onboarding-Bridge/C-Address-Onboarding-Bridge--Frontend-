@@ -1,0 +1,22 @@
+name: Route budgets
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  route-budgets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: "https://api.ci-placeholder.example"
+      # Fails the job when a route exceeds route-budgets.json and writes the
+      # table to the job summary.
+      - run: node scripts/route-budgets.js

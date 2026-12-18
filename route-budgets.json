@@ -1,0 +1,13 @@
+{
+  "_comment": "Per-route first-load JS budgets in KB (raw, uncompressed). Seeded from the 700 KB global initial-JS ratchet (largest route ~675 KB); sizes were NOT measured when this file was written. Run `npm run build` then `node scripts/route-budgets.js` and ratchet each value down to just above the measured size.",
+  "default": 700,
+  "routes": {
+    "/dashboard": 700,
+    "/bridge": 700,
+    "/transactions": 700,
+    "/cex": 700,
+    "/onramp": 700,
+    "/referrals": 700,
+    "/schedules": 700
+  }
+}
