@@ -11,6 +11,8 @@ export const ROUTES = {
   CEX: '/cex',
   PROFILE: '/profile',
   SCHEDULES: '/schedules',
+  ADDRESS_BOOK: '/address-book',
+  REFERRALS: '/referrals',
 } as const;
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];
@@ -23,13 +25,16 @@ export interface RouteConfig {
 }
 
 export const ROUTE_CONFIGS: RouteConfig[] = [
-  { path: ROUTES.DASHBOARD, label: 'Dashboard', requiresWallet: true },
-  { path: ROUTES.BRIDGE, label: 'Bridge', requiresWallet: true },
-  { path: ROUTES.ONRAMP, label: 'On-Ramp', requiresWallet: false },
-  { path: ROUTES.CEX, label: 'CEX', requiresWallet: false },
+  { path: ROUTES.BRIDGE, label: 'Bridge', requiresWallet: true, icon: 'ArrowLeftRight' },
+  { path: ROUTES.ONRAMP, label: 'Onramp', requiresWallet: false, icon: 'CreditCard' },
+  { path: ROUTES.CEX, label: 'CEX', requiresWallet: false, icon: 'Building2' },
+  { path: ROUTES.DASHBOARD, label: 'Dashboard', requiresWallet: true, icon: 'LayoutDashboard' },
+  { path: ROUTES.ADDRESS_BOOK, label: 'Address Book', requiresWallet: false, icon: 'BookUser' },
+  { path: ROUTES.SCHEDULES, label: 'Schedules', requiresWallet: false, icon: 'CalendarClock' },
+  { path: ROUTES.REFERRALS, label: 'Referrals', requiresWallet: false, icon: 'Share2' },
   // Profile data is keyed on the connected address, so there is nothing to show
   // without a wallet. (#325)
-  { path: ROUTES.PROFILE, label: 'Profile', requiresWallet: true },
+  { path: ROUTES.PROFILE, label: 'Profile', requiresWallet: true, icon: 'UserRound' },
 ];
 
 /**
