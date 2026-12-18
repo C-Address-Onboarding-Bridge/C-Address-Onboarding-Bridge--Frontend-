@@ -71,7 +71,13 @@ To check widget-specific size, run `npm run analyze` (which runs `ANALYZE=true n
 - **Build budget:** The webpack `maxAssetSize`/`maxEntrypointSize` limits in `next.config.ts` cause the build to fail when asset or entrypoint sizes exceed the configured threshold. Run `npm run build` to check.
 - **Local analysis:** Run `npm run analyze` to see a visual breakdown in `.next/analyze/__bundle_report.html`.
 
-> **Not implemented:** Lighthouse CI, automated PR bundle-delta comments, and Web Vitals reporting via the service worker are **not** currently configured. `public/sw.js` handles asset caching only. `.github/workflows/ci.yml` runs lint, typecheck, tests, and build — it posts no Lighthouse results and no PR comments. These features can be added in future issues.
+> **Lighthouse CI:** `.github/workflows/lighthouse.yml` runs `@lhci/cli` (via `npx`, config in `lighthouserc.json`) against `/`, `/bridge` and `/dashboard` on pull requests, uploads reports as the `lighthouse-reports` artifact and comments score deltas. Thresholds are initial values (performance warns below 0.6, accessibility and best practices fail below 0.85/0.8); tighten them to measured values once a baseline run exists.
+>
+> **Not implemented:** automated PR bundle-delta comments, and Web Vitals reporting via the service worker are **not** currently configured. `public/sw.js` handles asset caching only. `.github/workflows/ci.yml` runs lint, typecheck, tests, and build — it posts no Lighthouse results and no PR comments. These features can be added in future issues.
+
+## Real-user Core Web Vitals
+
+`WebVitalsReporter` (`src/components/web-vitals-reporter.tsx`) uses Next's `useReportWebVitals` and sends LCP, INP, CLS, FCP and TTFB as `web_vital` events through `captureEvent`, so nothing is recorded unless the user has granted telemetry consent. Each event carries the metric name, rounded value, rating, a bucketed `route` (dynamic segments such as transaction hashes are collapsed to `:id`), the navigation type and the connection type (`navigator.connection.effectiveType`, when available).
 
 ## Monitoring
 
