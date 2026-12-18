@@ -285,6 +285,8 @@ export default function DashboardPage() {
   const [faucetLoading, setFaucetLoading] = useState(false);
   const [faucetMessage, setFaucetMessage] = useState<string | null>(null);
   const [faucetError, setFaucetError] = useState<string | null>(null);
+  // Bumped after a successful faucet request to refetch the balance now. (#1117)
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [feeTierStatus, setFeeTierStatus] = useState<FeeTierStatus | null>(null);
 
   useEffect(() => {
@@ -359,7 +361,7 @@ export default function DashboardPage() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [isConnected, address, network, isNetworkSupported]);
+  }, [isConnected, address, network, isNetworkSupported, refreshNonce]);
 
   // Chain data is only shown for a network the app actually queried. (#289)
   const shownTransactions = isNetworkSupported ? transactions : [];
@@ -397,6 +399,7 @@ export default function DashboardPage() {
     const result = await requestTestXLM(address, network);
     if (result.success) {
       setFaucetMessage(result.message ?? "Test XLM requested.");
+      setRefreshNonce((n) => n + 1);
     } else {
       setFaucetError(result.message ?? "Faucet request failed.");
     }
@@ -553,10 +556,10 @@ export default function DashboardPage() {
                     )}
                   </button>
                   {faucetMessage && (
-                    <p className="text-xs text-[var(--success)] mt-2">{faucetMessage}</p>
+                    <p role="status" className="text-xs text-[var(--success)] mt-2">{faucetMessage}</p>
                   )}
                   {faucetError && (
-                    <p className="text-xs text-[var(--error)] mt-2">{faucetError}</p>
+                    <p role="alert" className="text-xs text-[var(--error)] mt-2">{faucetError}</p>
                   )}
                 </div>
               )}
