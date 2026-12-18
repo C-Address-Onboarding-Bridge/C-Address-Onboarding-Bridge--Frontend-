@@ -75,6 +75,10 @@ To check widget-specific size, run `npm run analyze` (which runs `ANALYZE=true n
 >
 > **Not implemented:** automated PR bundle-delta comments, and Web Vitals reporting via the service worker are **not** currently configured. `public/sw.js` handles asset caching only. `.github/workflows/ci.yml` runs lint, typecheck, tests, and build — it posts no Lighthouse results and no PR comments. These features can be added in future issues.
 
+## Real-user Core Web Vitals
+
+`WebVitalsReporter` (`src/components/web-vitals-reporter.tsx`) uses Next's `useReportWebVitals` and sends LCP, INP, CLS, FCP and TTFB as `web_vital` events through `captureEvent`, so nothing is recorded unless the user has granted telemetry consent. Each event carries the metric name, rounded value, rating, a bucketed `route` (dynamic segments such as transaction hashes are collapsed to `:id`), the navigation type and the connection type (`navigator.connection.effectiveType`, when available).
+
 ## Monitoring
 
 Performance monitoring beyond the local build budget is currently manual:

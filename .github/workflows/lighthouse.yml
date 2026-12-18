@@ -23,6 +23,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: "https://api.ci-placeholder.example"
       # @lhci/cli is run through npx so no dependency is added to package.json.
       - name: Run Lighthouse CI
         run: npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
