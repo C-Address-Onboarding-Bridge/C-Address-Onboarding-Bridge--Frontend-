@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, Copy, Check, Clock, ExternalLink, Wallet, X, AlertTriangle, HelpCircle } from "lucide-react";
 import { CEX_LIST, type CexConfig } from "@/lib/types";
 import { isCAddress } from "@/lib/stellar";
-import { buildCexDepositMemo, buildCexDepositUri } from "@/lib/cexDeposit";
+import { buildCexDepositUri } from "@/lib/cexDeposit";
+import { registerCexWithdrawal } from "@/lib/cexWithdrawal";
+import { isValidEd25519PublicKey } from "@/lib/strkey";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useDebounce } from "@/hooks/useDebounce";
 import LiveRegion from "@/components/live-region";
@@ -38,7 +40,9 @@ export default function CexPage() {
   // Read per-render (not as a module-level constant) so this reflects the
   // current environment at call time. Public by design — this is where
   // users send funds, not a secret. Unset until the operator provisions one.
-  const CEX_DEPOSIT_ADDRESS = process.env.NEXT_PUBLIC_CEX_BRIDGE_DEPOSIT_ADDRESS || "";
+  const RAW_CEX_DEPOSIT_ADDRESS = process.env.NEXT_PUBLIC_CEX_BRIDGE_DEPOSIT_ADDRESS || "";
+  // A mistyped deployment value must fall back to "not configured" (#1115).
+  const CEX_DEPOSIT_ADDRESS = isValidEd25519PublicKey(RAW_CEX_DEPOSIT_ADDRESS) ? RAW_CEX_DEPOSIT_ADDRESS : "";
   // Annotated with CexConfig rather than inferred: CEX_LIST is `as const`, so
   // the inferred type would be the literal type of Binance alone and selecting
   // any other exchange would not type-check. (#346)
@@ -68,7 +72,25 @@ export default function CexPage() {
   // Only computed once there's a valid target C-address to encode into the
   // memo -- an exchange name alone isn't enough to build a usable deposit
   // instruction.
-  const depositMemo = addressValid ? buildCexDepositMemo(selectedCex.name, debouncedCAddress) : null;
+  // The memo comes from the backend after the withdrawal is registered (#1115).
+  const [registration, setRegistration] = useState<
+    { key: string; status: "pending" | "ok" | "error"; memo: string | null }
+  >({ key: "", status: "pending", memo: null });
+  const registrationKey = addressValid && CEX_DEPOSIT_ADDRESS ? `${selectedCex.name}:${debouncedCAddress}` : "";
+  useEffect(() => {
+    if (!registrationKey) return;
+    let cancelled = false;
+    registerCexWithdrawal(selectedCex.name, debouncedCAddress)
+      .then((r) => !cancelled && setRegistration({ key: registrationKey, status: "ok", memo: r.memo }))
+      .catch(() => !cancelled && setRegistration({ key: registrationKey, status: "error", memo: null }));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registrationKey]);
+  const registrationCurrent = registration.key === registrationKey;
+  const registrationStatus = registrationCurrent ? registration.status : "pending";
+  const depositMemo = registrationCurrent && registration.status === "ok" ? registration.memo : null;
   const depositUri =
     CEX_DEPOSIT_ADDRESS && depositMemo ? buildCexDepositUri(CEX_DEPOSIT_ADDRESS, depositMemo) : null;
 
@@ -210,6 +232,14 @@ export default function CexPage() {
             ) : !addressValid ? (
               <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-2)] p-4 mb-4 text-xs text-[var(--text-muted)]">
                 Enter a valid C-address above to get your deposit address and memo.
+              </div>
+            ) : registrationStatus === "error" ? (
+              <div role="alert" className="rounded-lg border border-red-400/50 bg-red-500/10 p-4 mb-4 text-sm text-red-500">
+                Could not register your withdrawal with the bridge, so no deposit instructions are shown. Try again later.
+              </div>
+            ) : !depositMemo ? (
+              <div role="status" className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-2)] p-4 mb-4 text-xs text-[var(--text-muted)]">
+                Registering your withdrawal with the bridge...
               </div>
             ) : (
               <div className="space-y-4 mb-4">
