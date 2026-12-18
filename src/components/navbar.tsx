@@ -25,22 +25,30 @@ import {
 import { useWallet } from "./wallet-provider";
 import { PrefetchLink } from "./prefetch-link";
 import NotificationCentre from "./notification-centre";
+import { ROUTE_CONFIGS, isActiveRoute } from "@/lib/routes";
 import { formatNetworkLabel } from "@/lib/stellar";
 import { useHelp } from "@/contexts/HelpContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLocale, SUPPORTED_LOCALES, type Locale } from "@/contexts/LocaleContext";
 import { APP_NETWORK, type StellarNetwork, type WalletNetworkState } from "@/lib/types";
 
-const navLinks = [
-  { href: "/bridge", label: "Bridge", icon: ArrowLeftRight },
-  { href: "/onramp", label: "Onramp", icon: CreditCard },
-  { href: "/cex", label: "CEX", icon: Building2 },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/address-book", label: "Address Book", icon: BookUser },
-  { href: "/schedules", label: "Schedules", icon: CalendarClock },
-  { href: "/referrals", label: "Referrals", icon: Share2 },
-  { href: "/profile", label: "Profile", icon: UserRound },
-];
+const NAV_ICONS = {
+  ArrowLeftRight,
+  CreditCard,
+  Building2,
+  LayoutDashboard,
+  BookUser,
+  CalendarClock,
+  Share2,
+  UserRound,
+};
+
+// Single source of truth: ROUTE_CONFIGS in lib/routes.ts. (#1120)
+const navLinks = ROUTE_CONFIGS.map((r) => ({
+  href: r.path,
+  label: r.label,
+  icon: NAV_ICONS[r.icon as keyof typeof NAV_ICONS],
+}));
 
 const LOCALE_LABELS: Record<Locale, string> = {
   en: "EN",
@@ -449,7 +457,7 @@ const Navbar = () => {
           <div className="hidden md:flex items-center gap-1">
             {navLinks.map((link) => {
               const Icon = link.icon;
-              const isActive = pathname === link.href;
+              const isActive = isActiveRoute(pathname, link.href);
               return (
                 <PrefetchLink
                   key={link.href}
@@ -661,7 +669,7 @@ const Navbar = () => {
           <div className="px-4 py-3 space-y-1">
             {navLinks.map((link) => {
               const Icon = link.icon;
-              const isActive = pathname === link.href;
+              const isActive = isActiveRoute(pathname, link.href);
               return (
                 <PrefetchLink
                   key={link.href}

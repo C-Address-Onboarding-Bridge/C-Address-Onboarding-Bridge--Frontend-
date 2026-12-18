@@ -70,3 +70,17 @@ describe('Routing (#362)', () => {
     });
   });
 });
+
+describe('ROUTE_CONFIGS as navbar source (#1120)', () => {
+  it('includes address book, schedules and referrals with icons', () => {
+    for (const p of ['/address-book', '/schedules', '/referrals']) {
+      const cfg = ROUTE_CONFIGS.find((r) => r.path === p);
+      expect(cfg?.icon).toBeTruthy();
+    }
+  });
+
+  it('highlights the parent of a nested path', () => {
+    expect(isActiveRoute('/address-book/abc', '/address-book')).toBe(true);
+    expect(isActiveRoute('/address-bookmark', '/address-book')).toBe(false);
+  });
+});
