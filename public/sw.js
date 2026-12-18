@@ -140,6 +140,10 @@ async function networkFirst(request) {
   } catch (error) {
     const cached = await caches.match(request);
     if (cached) return cached;
+    if (request.mode === "navigate") {
+      const offline = await caches.match(OFFLINE_URL);
+      if (offline) return offline;
+    }
     throw error;
   }
 }
@@ -155,4 +159,14 @@ self.addEventListener("fetch", (event) => {
   } else {
     event.respondWith(networkFirst(request));
   }
+});
+
+// Offline fallback page (#1156). Kept in its own listener so it stays
+// independent of the main install handler.
+const OFFLINE_URL = "/offline.html";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: "reload" }))),
+  );
 });
