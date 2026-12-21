@@ -1,4 +1,5 @@
-import React, { memo, useMemo, useState, useEffect, useRef } from "react";
+import React, { memo, useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { useHydrated } from "@/hooks/useHydrated";
 import { ArrowLeftRight, CreditCard, Building2, ExternalLink, Loader2, Copy, Check, X, Search } from "lucide-react";
 import type { BridgeTransactionData, BridgeTransactionStatus } from "@/lib/types";
 import { getExplorerUrl } from "@/lib/stellar";
@@ -234,36 +235,67 @@ function useDebounceValue<T>(value: T, delay: number): T {
   return debouncedValue;
 }
 
-function getInitialUrlState() {
-  if (typeof window === "undefined") {
-    return {
-      q: "",
-      status: "all",
-      asset: "all",
-      direction: "all",
-      from: "",
-      to: "",
-    };
-  }
+/** Allowed values for the status filter param. */
+const VALID_STATUSES = new Set(["all", "pending", "confirmed", "failed"]);
+/** Allowed values for the direction filter param. */
+const VALID_DIRECTIONS = new Set(["all", "incoming", "outgoing"]);
+/** ISO YYYY-MM-DD regex for validating date params. */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Static defaults — always returned on the server and during first render (#1043). */
+const INITIAL_URL_STATE = {
+  q: "",
+  status: "all",
+  asset: "all",
+  direction: "all",
+  from: "",
+  to: "",
+} as const;
+
+/**
+ * Reads and validates URL search params after hydration (#1043).
+ * Invalid values are treated as their default to avoid hidden filter states.
+ */
+function readUrlState() {
   const params = new URLSearchParams(window.location.search);
+  const status = params.get("status") || "all";
+  const direction = params.get("direction") || "all";
+  const from = params.get("from") || "";
+  const to = params.get("to") || "";
   return {
     q: params.get("q") || "",
-    status: params.get("status") || "all",
+    status: VALID_STATUSES.has(status) ? status : "all",
     asset: params.get("asset") || "all",
-    direction: params.get("direction") || "all",
-    from: params.get("from") || "",
-    to: params.get("to") || "",
+    direction: VALID_DIRECTIONS.has(direction) ? direction : "all",
+    from: DATE_RE.test(from) ? from : "",
+    to: DATE_RE.test(to) ? to : "",
   };
 }
 
 function TransactionHistory({ transactions, loading, network, address, onClaim }: Props) {
-  const initial = getInitialUrlState();
-  const [searchQuery, setSearchQuery] = useState(initial.q);
-  const [statusFilter, setStatusFilter] = useState(initial.status);
-  const [assetFilter, setAssetFilter] = useState(initial.asset);
-  const [directionFilter, setDirectionFilter] = useState(initial.direction);
-  const [dateFrom, setDateFrom] = useState(initial.from);
-  const [dateTo, setDateTo] = useState(initial.to);
+  // #1043 — initialise with static defaults so the server render and the
+  // hydration render agree. URL params are applied after hydration.
+  const hydrated = useHydrated();
+  const [searchQuery, setSearchQuery] = useState(INITIAL_URL_STATE.q);
+  const [statusFilter, setStatusFilter] = useState(INITIAL_URL_STATE.status);
+  const [assetFilter, setAssetFilter] = useState(INITIAL_URL_STATE.asset);
+  const [directionFilter, setDirectionFilter] = useState(INITIAL_URL_STATE.direction);
+  const [dateFrom, setDateFrom] = useState(INITIAL_URL_STATE.from);
+  const [dateTo, setDateTo] = useState(INITIAL_URL_STATE.to);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const url = readUrlState();
+    setSearchQuery(url.q);
+    setStatusFilter(url.status);
+    setAssetFilter(url.asset);
+    setDirectionFilter(url.direction);
+    setDateFrom(url.from);
+    setDateTo(url.to);
+    // Intentionally runs only once after hydration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const debouncedSearchQuery = useDebounceValue(searchQuery, 300);
