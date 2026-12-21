@@ -112,6 +112,13 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = locale;
   }, [locale]);
 
+  // Set dir="rtl" for right-to-left locales (issue #1195).
+  const RTL_LOCALES: Locale[] = ['ar'];
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dir = RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr';
+  }, [locale]);
+
   const tBound = useCallback((key: string) => rawT(locale, key), [locale]);
 
   const value: LocaleContextValue = {
