@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, X } from "lucide-react";
 import type { BridgeTransactionData, StellarNetwork } from "@/lib/types";
 import { fetchTransactionExportPage, type ExportFormat } from "@/lib/api";
 import {
@@ -50,12 +50,24 @@ export default function TransactionExportControl({ address, network }: Transacti
   // Guards state updates after unmount — a slow page fetch shouldn't try to
   // setState on a component the user has already navigated away from.
   const cancelledRef = useRef(false);
+  // #1044 — AbortController for in-flight fetch pages; replaced on each export start.
+  const abortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     cancelledRef.current = false;
     return () => {
       cancelledRef.current = true;
+      abortRef.current?.abort();
     };
   }, []);
+
+  // #1044 — cancel a running export
+  const handleCancel = () => {
+    abortRef.current?.abort();
+    cancelledRef.current = true;
+    setStatus("idle");
+    setProgress({ loaded: 0, total: null });
+  };
 
   const handleExport = async () => {
     const validation = validateExportRange(fromDate, toDate);
@@ -72,12 +84,22 @@ export default function TransactionExportControl({ address, network }: Transacti
     setExportError(null);
     setStatus("exporting");
     setProgress({ loaded: 0, total: null });
+    cancelledRef.current = false;
+
+    // #1044 — fresh AbortController for this export run
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     const rows: BridgeTransactionData[] = [];
     let cursor: string | undefined;
+    // #1044 — guard against infinite loops when the backend repeats a cursor
+    const seenCursors = new Set<string>();
+    const MAX_PAGES = 500;
+    let pageCount = 0;
 
     try {
       do {
+        if (controller.signal.aborted || cancelledRef.current) return;
         const page = await fetchTransactionExportPage({
           address,
           network,
@@ -85,10 +107,25 @@ export default function TransactionExportControl({ address, network }: Transacti
           to: validation.toMs,
           cursor,
         });
-        if (cancelledRef.current) return;
+        if (controller.signal.aborted || cancelledRef.current) return;
 
         rows.push(...page.rows);
-        cursor = page.nextCursor ?? undefined;
+        pageCount++;
+        const nextCursor = page.nextCursor ?? undefined;
+
+        // #1044 — repeated or stale cursor detection
+        if (nextCursor) {
+          if (seenCursors.has(nextCursor)) {
+            throw new Error("Export stopped: the server returned a repeated page cursor.");
+          }
+          seenCursors.add(nextCursor);
+        }
+
+        if (pageCount >= MAX_PAGES) {
+          throw new Error(`Export stopped after ${MAX_PAGES} pages to prevent an infinite loop.`);
+        }
+
+        cursor = nextCursor;
         setProgress({ loaded: rows.length, total: page.totalCount });
       } while (cursor);
 
@@ -213,6 +250,18 @@ export default function TransactionExportControl({ address, network }: Transacti
                 "Export"
               )}
             </button>
+            {/* #1044 — cancel button while export runs */}
+            {isExporting && (
+              <button
+                type="button"
+                onClick={handleCancel}
+                data-testid="export-cancel"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--border)] text-sm font-medium text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors"
+              >
+                <X className="w-4 h-4" />
+                Cancel
+              </button>
+            )}
           </div>
 
           {rangeError && (
