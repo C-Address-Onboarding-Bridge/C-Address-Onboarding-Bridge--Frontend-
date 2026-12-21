@@ -197,6 +197,13 @@ export interface TranslationSet {
     minWithdrawalLabel: string;
     feeLabel: string;
   };
+  referral: {
+    shareButton: string;
+    shareTitle: string;
+    shareText: string;
+    shareFailedAnnouncement: string;
+    sharedAnnouncement: string;
+  };
 }
 
 const translations: Record<Locale, TranslationSet> = {
@@ -387,6 +394,13 @@ const translations: Record<Locale, TranslationSet> = {
       minWithdrawalLabel: 'Min Withdrawal',
       feeLabel: 'Fee',
     },
+    referral: {
+      shareButton: 'Share',
+      shareTitle: 'Join me on C-Address',
+      shareText: 'Use my referral link to get started: {link}',
+      shareFailedAnnouncement: 'Share failed. Link copied instead.',
+      sharedAnnouncement: 'Referral link shared.',
+    },
   },
   es: {
     common: {
@@ -522,6 +536,13 @@ const translations: Record<Locale, TranslationSet> = {
       exchangeLabel: 'Exchange',
       minWithdrawalLabel: 'Retiro mínimo',
       feeLabel: 'Comisión',
+    },
+    referral: {
+      shareButton: 'Compartir',
+      shareTitle: 'Únete a mí en C-Address',
+      shareText: 'Usa mi enlace de referido para empezar: {link}',
+      shareFailedAnnouncement: 'No se pudo compartir. Enlace copiado en su lugar.',
+      sharedAnnouncement: 'Enlace de referido compartido.',
     },
   },
   fr: {
@@ -659,6 +680,13 @@ const translations: Record<Locale, TranslationSet> = {
       minWithdrawalLabel: 'Retrait minimum',
       feeLabel: 'Frais',
     },
+    referral: {
+      shareButton: 'Partager',
+      shareTitle: 'Rejoignez-moi sur C-Address',
+      shareText: 'Utilisez mon lien de parrainage pour commencer : {link}',
+      shareFailedAnnouncement: "Échec du partage. Lien copié à la place.",
+      sharedAnnouncement: 'Lien de parrainage partagé.',
+    },
   },
   pt: {
     common: {
@@ -795,6 +823,13 @@ const translations: Record<Locale, TranslationSet> = {
       minWithdrawalLabel: 'Saque mínimo',
       feeLabel: 'Taxa',
     },
+    referral: {
+      shareButton: 'Compartilhar',
+      shareTitle: 'Junte-se a mim no C-Address',
+      shareText: 'Use meu link de indicação para começar: {link}',
+      shareFailedAnnouncement: 'Falha ao compartilhar. Link copiado em vez disso.',
+      sharedAnnouncement: 'Link de indicação compartilhado.',
+    },
   },
 };
 
@@ -858,6 +893,39 @@ export function detectLocale(): Locale {
     }
   }
   return DEFAULT_LOCALE;
+}
+
+/**
+- Normalize a locale-formatted decimal amount (e.g. `12,5` typed in es/fr/pt)
+- into the plain dot-decimal string `toStroops`/`Number()` expect (#1194).
+ *
+- Accepts either `,` or `.` as the decimal separator — regardless of the
+- active UI locale, since the device/keyboard locale a user types with is not
+- guaranteed to match it. Returns `null` when the separators are ambiguous
+- (both `,` and `.` present, e.g. a thousands-grouped `1,234.56`, or the same
+- separator repeated, e.g. `1,234,567`) rather than guessing — callers should
+- treat `null` the same as any other invalid amount.
+ *
+- Never touches stroop math: this only reshapes the string before it reaches
+- `toStroops`, which keeps parsing plain dot-decimal strings exactly as
+- before.
+ */
+export function parseLocaleAmount(value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return "";
+
+  const hasComma = trimmed.includes(",");
+  const hasDot = trimmed.includes(".");
+
+  if (hasComma && hasDot) return null; // ambiguous: could be thousands + decimal
+
+  const separator = hasComma ? "," : hasDot ? "." : null;
+  if (!separator) return trimmed;
+
+  const parts = trimmed.split(separator);
+  if (parts.length > 2) return null; // e.g. "1,234,567" — ambiguous thousands grouping
+
+  return parts.join(".");
 }
 
 /**

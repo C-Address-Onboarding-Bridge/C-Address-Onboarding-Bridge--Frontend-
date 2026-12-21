@@ -20,6 +20,7 @@ import type { FeeTierStatus } from "@/lib/feeTiers";
 import FeeTierDisplay from "@/components/fee-tier-display";
 import { addNotification } from "@/lib/notifications";
 import { setInFlightTransaction, clearInFlightTransaction } from "@/components/error-boundary";
+import { parseLocaleAmount } from "@/lib/i18n";
 import { parseFundingLink, hasFundingLinkParams } from "@/lib/fundingLink";
 
 type FlowMode = "single" | "batch";
@@ -102,7 +103,14 @@ const ASSET_DECIMALS: Record<string, number> = {
 };
 
 function normalizeAmountInput(value: string, decimals: number): string {
-  const cleaned = value.replace(/[^\d.]/g, "");
+  // Normalize a locale decimal separator (e.g. "12,5") to a dot before the
+  // digit-only cleanup below, so comma-locale input isn't silently mangled
+  // into "125" (#1194). An ambiguous value (ex: "1,234.56") falls back to
+  // stripping non-digit/dot characters as before, which drops the comma and
+  // lets the existing invalid-amount validation catch the resulting value.
+  const localeNormalized = parseLocaleAmount(value);
+  const source = localeNormalized ?? value;
+  const cleaned = source.replace(/[^\d.]/g, "");
   const [whole = "", ...fractionRest] = cleaned.split(".");
   const fraction = fractionRest.join("").slice(0, decimals);
   return fractionRest.length > 0 ? `${whole}.${fraction}` : whole;

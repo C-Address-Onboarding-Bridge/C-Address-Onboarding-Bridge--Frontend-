@@ -30,6 +30,26 @@ export interface HealthStatus {
   timestamp: string | null;
   services: Record<string, ServiceState>;
   circuitBreakers: Record<string, { state: CircuitState; failures: number; lastFailure?: string }>;
+  /** Title of the most recent incident, when the backend reports one (#1191). */
+  incidentTitle?: string;
+  /** Deep link to that incident on the status page, when the backend provides one (#1191). */
+  incidentUrl?: string;
+}
+
+/**
+ * The status page's base URL, configurable per deployment (#1191). Falls
+ * back to `undefined` (no link shown) rather than a hardcoded domain this
+ * project doesn't control.
+ */
+export const STATUS_PAGE_URL: string | undefined = process.env.NEXT_PUBLIC_STATUS_PAGE_URL;
+
+function parseIncident(value: unknown): { title?: string; url?: string } {
+  if (!value || typeof value !== 'object') return {};
+  const { title, url } = value as Record<string, unknown>;
+  return {
+    title: typeof title === 'string' ? title : undefined,
+    url: typeof url === 'string' ? url : undefined,
+  };
 }
 
 /**
@@ -115,11 +135,14 @@ export function parseHealthResponse(data: unknown): HealthStatus {
   }
   const raw = data as Record<string, unknown>;
   const status = raw.status === 'ok' || raw.status === 'healthy' ? 'healthy' : raw.status === 'degraded' ? 'degraded' : 'unhealthy';
+  const incident = parseIncident(raw.incident);
   return {
     status,
     timestamp: typeof raw.timestamp === 'string' ? raw.timestamp : null,
     services: parseServiceMap(raw.dependencies),
     circuitBreakers: parseCircuitMap(raw.circuits),
+    incidentTitle: incident.title,
+    incidentUrl: incident.url,
   };
 }
 

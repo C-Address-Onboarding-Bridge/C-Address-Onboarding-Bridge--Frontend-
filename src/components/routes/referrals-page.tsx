@@ -7,6 +7,7 @@ import { useWallet } from "@/components/wallet-provider";
 import LiveRegion from "@/components/live-region";
 import { BarChart } from "@/components/bar-chart";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useTranslation } from "@/lib/i18n";
 import { getReferralStats } from "@/lib/api";
 import {
   buildReferralLink,
@@ -30,6 +31,8 @@ import {
 export default function ReferralsPage() {
   const { isConnected, address, network, isNetworkSupported, connect, isConnecting } = useWallet();
   const { status: copyStatus, copy: copyToClipboard } = useCopyToClipboard();
+  const { t } = useTranslation();
+  const [shareAnnouncement, setShareAnnouncement] = useState("");
 
   const [statsResult, setStatsResult] = useState<{ key: string; stats: ReferralStats | null; error: boolean } | null>(null);
   const [refreshIndex, setRefreshIndex] = useState(0);
@@ -92,6 +95,29 @@ export default function ReferralsPage() {
   const handleCopy = () => {
     if (!referralLink) return;
     copyToClipboard(referralLink);
+  };
+
+  // Native share (#1192): prefilled title/text with the referral link included
+  // exactly once (in `text`, not duplicated into `url`). Browsers without the
+  // Web Share API (or without navigator.share at all, e.g. most desktop
+  // browsers) never see a share affordance beyond the existing copy button —
+  // no polyfill, no custom share sheet.
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const handleShare = async () => {
+    if (!referralLink) return;
+    try {
+      await navigator.share({
+        title: t("referral.shareTitle"),
+        text: t("referral.shareText", { link: referralLink }),
+      });
+      setShareAnnouncement(t("referral.sharedAnnouncement"));
+    } catch (err) {
+      // AbortError means the user dismissed the share sheet — not a failure.
+      if (err instanceof Error && err.name === "AbortError") return;
+      copyToClipboard(referralLink);
+      setShareAnnouncement(t("referral.shareFailedAnnouncement"));
+    }
   };
 
   const copyAnnouncement =
@@ -194,8 +220,21 @@ export default function ReferralsPage() {
                       <Copy className="w-4 h-4" />
                     )}
                   </button>
+                  {canShare && (
+                    <button
+                      type="button"
+                      onClick={handleShare}
+                      aria-label={t("referral.shareButton")}
+                      title={t("referral.shareButton")}
+                      data-testid="referral-share-button"
+                      className="shrink-0 p-2.5 rounded-lg border border-[var(--border)] hover:bg-[var(--surface-2)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
                 <LiveRegion message={copyAnnouncement} />
+                <LiveRegion message={shareAnnouncement} />
               </div>
 
               <div className="shrink-0 flex items-center justify-center">

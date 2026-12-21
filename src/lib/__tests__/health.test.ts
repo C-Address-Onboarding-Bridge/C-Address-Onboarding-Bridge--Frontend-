@@ -82,6 +82,23 @@ describe("parseHealthResponse", () => {
     expect(() => parseHealthResponse(null)).toThrow();
     expect(() => parseHealthResponse("ok")).toThrow();
   });
+
+  it("maps an incident title/url when the backend reports one (#1191)", () => {
+    const result = parseHealthResponse({
+      status: "degraded",
+      dependencies: {},
+      circuits: {},
+      incident: { title: "Soroban RPC elevated latency", url: "https://status.example.com/incidents/42" },
+    });
+    expect(result.incidentTitle).toBe("Soroban RPC elevated latency");
+    expect(result.incidentUrl).toBe("https://status.example.com/incidents/42");
+  });
+
+  it("leaves incident fields undefined when the backend reports none", () => {
+    const result = parseHealthResponse({ status: "ok", dependencies: {}, circuits: {} });
+    expect(result.incidentTitle).toBeUndefined();
+    expect(result.incidentUrl).toBeUndefined();
+  });
 });
 
 describe("getHealthStatus", () => {
