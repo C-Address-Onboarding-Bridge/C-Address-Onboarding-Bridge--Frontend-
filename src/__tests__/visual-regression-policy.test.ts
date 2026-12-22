@@ -26,4 +26,11 @@ describe("visual testing policy", () => {
       "not approved visual baselines"
     );
   });
+
+  it("does not keep stray PR-description files at the repository root (#908, #1069)", () => {
+    const strayDescriptions = readdirSync(repositoryRoot).filter((file) =>
+      /description.*\.md$/i.test(file)
+    );
+    expect(strayDescriptions).toEqual([]);
+  });
 });

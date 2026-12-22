@@ -39,31 +39,58 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, workflow, and tes
    cp .env.example .env.local
    ```
 
-   See `.env.example` (committed to the repo) for every variable and its description. The most important ones:
+   This table is the canonical reference for every environment variable the app reads (`.env.example` mirrors it with inline comments; `src/__tests__/env-docs.test.ts` fails if code reads a variable that is not listed here). Variables prefixed `NEXT_PUBLIC_` are inlined into the browser bundle — **never** give a secret a `NEXT_PUBLIC_` prefix.
+
+   **Core**
 
    | Variable | Required | Description |
    |---|---|---|
-   | `NEXT_PUBLIC_STELLAR_NETWORK` | Yes | `TESTNET` or `PUBLIC` |
-   | `NEXT_PUBLIC_API_URL` | Yes in production | Base URL of the C-Address Bridge backend. Also the target the server-side proxy routes (below) forward to. A production build fails immediately with a clear error if this is unset (#675); falls back to a placeholder in dev/test |
-   | `BACKEND_API_KEY` | For backend calls beyond `/health` | The backend's `X-API-Key`, attached server-side only by the proxy routes under `src/app/api/backend/` (#674) — **never** put this in a `NEXT_PUBLIC_*` var, which would publish it to every visitor's browser. A request to a proxy route returns `500` if this is unset |
-   | `NEXT_PUBLIC_BRIDGE_CONTRACT_ID` | No | Soroban bridge contract (omits direct payment) |
+   | `NEXT_PUBLIC_STELLAR_NETWORK` | Yes | `TESTNET` or `PUBLIC`. Defaults to `TESTNET` |
+   | `NEXT_PUBLIC_API_URL` | Yes in production | Base URL of the C-Address Bridge backend. Also the target the server-side proxy routes (below) forward to. A production build (`npm run build`) fails immediately with a clear error if this is unset (#675); falls back to a placeholder in dev/test |
+   | `BACKEND_API_KEY` | For backend calls beyond `/health` | **Server-only.** The backend's `X-API-Key`, attached server-side only by the proxy routes under `src/app/api/backend/` (#674) — **never** put this in a `NEXT_PUBLIC_*` var, which would publish it to every visitor's browser. A request to a proxy route returns `500` if this is unset |
+   | `NEXT_PUBLIC_BRIDGE_CONTRACT_ID` | No | Soroban bridge contract. When unset, the direct-payment fallback is used |
+   | `NEXT_PUBLIC_SITE_URL` | In production | Canonical site URL used for canonical/Open Graph metadata, `sitemap.xml` and `robots.txt`. Defaults to `http://localhost:3000` |
+   | `NEXT_PUBLIC_BUILD_TIME` | No | ISO timestamp used as `lastModified` in `sitemap.xml`. Defaults to `2026-01-01T00:00:00.000Z` |
+
+   **Stellar endpoints**
+
+   | Variable | Required | Description |
+   |---|---|---|
+   | `NEXT_PUBLIC_HORIZON_URL_PUBLIC` | No | Horizon endpoint for mainnet. Defaults to `https://horizon.stellar.org`. Also allow-listed in the CSP `connect-src` |
+   | `NEXT_PUBLIC_HORIZON_URL_TESTNET` | No | Horizon endpoint for testnet. Defaults to `https://horizon-testnet.stellar.org`. Also allow-listed in the CSP `connect-src` |
    | `NEXT_PUBLIC_SOROBAN_RPC_URL_TESTNET` | No | Soroban RPC endpoint for testnet. Defaults to the official SDF endpoint `https://soroban-testnet.stellar.org` |
    | `NEXT_PUBLIC_SOROBAN_RPC_URL_PUBLIC` | For mainnet Soroban calls | SDF does not operate a free public mainnet Soroban RPC — set this to your own provider's URL. Soroban RPC calls on `PUBLIC` fail with a clear configuration error until this is set |
-   | `NEXT_PUBLIC_HORIZON_URL_PUBLIC` | No | Horizon endpoint for mainnet. Defaults to `https://horizon.stellar.org` |
-   | `NEXT_PUBLIC_HORIZON_URL_TESTNET` | No | Horizon endpoint for testnet. Defaults to `https://horizon-testnet.stellar.org` |
-   | `NEXT_PUBLIC_MOONPAY_API_KEY` | For onramp | From [Moonpay dashboard](https://buy.moonpay.com) |
-   | `NEXT_PUBLIC_TRANSAK_API_KEY` | For onramp | From [Transak dashboard](https://global.transak.com) |
+   | `NEXT_PUBLIC_SOROBAN_RPC_URL`, `NEXT_PUBLIC_SOROBAN_RPC_TESTNET_URL`, `NEXT_PUBLIC_SOROBAN_RPC_MAINNET_URL` | No | Aliases read only by the CSP builder (`src/proxy.ts`) to allow-list extra RPC origins in `connect-src` |
+   | `NEXT_PUBLIC_MAX_FEE_STROOPS` | No | Ceiling for the fee bid, in stroops. Invalid values are ignored. Defaults to `100000` |
+   | `NEXT_PUBLIC_TRANSACTION_STATUS_URL` | No | Transaction status polling URL. Defaults to the same-origin `/api/transactions` route |
+
+   **Fiat onramp**
+
+   | Variable | Required | Description |
+   |---|---|---|
+   | `NEXT_PUBLIC_MOONPAY_API_KEY` | For the Moonpay onramp | Moonpay **publishable** key, from the [Moonpay dashboard](https://buy.moonpay.com) |
+   | `MOONPAY_SECRET_KEY` | For the Moonpay onramp | **Server-only.** Moonpay secret key used by `/api/onramp/redirect-url` to sign the redirect URL (#934). Without it the route refuses to return an unsigned URL and responds `503`, so the onramp cannot work. **Never** prefix it `NEXT_PUBLIC_` |
+   | `NEXT_PUBLIC_TRANSAK_API_KEY` | For the Transak onramp | Transak **publishable** key, from the [Transak dashboard](https://global.transak.com) |
+   | `TRANSAK_SECRET_KEY` | For the Transak onramp | **Server-only.** Transak secret key used by `/api/onramp/redirect-url` to sign the redirect URL (#934). Without it the route responds `503`. **Never** prefix it `NEXT_PUBLIC_` |
+   | `NEXT_PUBLIC_FX_RATE_EUR`, `NEXT_PUBLIC_FX_RATE_GBP`, `NEXT_PUBLIC_FX_RATE_INR` | No | Fallback USD value of one unit of that currency, used when no live provider quote is available (#943). Unset means no fallback; non-USD amounts are never treated 1:1 |
+
+   **Widget, CEX and activity**
+
+   | Variable | Required | Description |
+   |---|---|---|
+   | `WIDGET_ALLOWED_ORIGINS` | To embed the widget | **Server-only.** Comma-separated absolute origins allowed to frame `/widget` (CSP `frame-ancestors`, #1019). Unset means no third-party origin may embed it |
    | `NEXT_PUBLIC_CEX_BRIDGE_DEPOSIT_ADDRESS` | No | CEX bridge deposit address shown in the CEX routing UI |
-   | `WIDGET_ALLOWED_ORIGINS` | No | Comma-separated allowed origins for the embeddable widget |
-   | `NEXT_PUBLIC_ENABLE_SW` | No | Set to `true` to enable the service worker for asset caching |
-   | `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL for sitemap/robots. Defaults to `http://localhost:3000` |
-   | `NEXT_PUBLIC_TRANSACTION_STATUS_URL` | No | Override the transaction status polling URL. Defaults to `/api/transactions` |
-   | `NEXT_PUBLIC_FEATURE_FLAGS` | No | Client-side feature flag overrides |
-   | `FEATURE_FLAGS_JSON` | No | Server-side feature flag overrides (JSON array of `FeatureFlag` objects) |
-   | `INDEXER_EVENTS_URL` | No | Activity indexer events endpoint (server-side). When unset, `/api/activity` returns `[]` |
-   | `NEXT_PUBLIC_INITIAL_JS_BUDGET_KB` | No | Override bundle budget in KB (build-time only). Defaults to `700` |
-   | `NEXT_PUBLIC_HORIZON_URL_PUBLIC` | No | Override Horizon URL for Mainnet. Defaults to `https://horizon.stellar.org` |
-   | `NEXT_PUBLIC_HORIZON_URL_TESTNET` | No | Override Horizon URL for Testnet. Defaults to `https://horizon-testnet.stellar.org` |
+   | `INDEXER_EVENTS_URL` | No | **Server-only.** Activity indexer events endpoint used by `/api/activity`. When unset, `/api/activity` returns `[]` |
+   | `INDEXER_NETWORK` | No | **Server-only.** Network the indexer serves (`TESTNET` or `PUBLIC`). Defaults to `TESTNET` |
+
+   **Feature flags, service worker and build**
+
+   | Variable | Required | Description |
+   |---|---|---|
+   | `NEXT_PUBLIC_FEATURE_FLAGS` | No | Client-side feature flag overrides as comma-separated `id=true\|false` pairs, e.g. `locked_transfers=true,beta_ui=false` (inlined into the bundle — no sensitive values) |
+   | `FEATURE_FLAGS_JSON` | No | **Server-only.** Feature flag overrides as a JSON array of `FeatureFlag` objects. Invalid JSON falls back to the bundled defaults |
+   | `NEXT_PUBLIC_ENABLE_SW` | No | Set to `true` to opt in to the service worker for asset caching. Disabled by default |
+   | `NEXT_PUBLIC_INITIAL_JS_BUDGET_KB` | No | Initial-JS bundle budget in KB (build-time only). Defaults to `700` in `next.config.ts` |
 
    > **Note — Horizon and Soroban RPC endpoints:**
    > Horizon URLs default to `https://horizon.stellar.org` (PUBLIC) or `https://horizon-testnet.stellar.org` (TESTNET) but can be overridden via `NEXT_PUBLIC_HORIZON_URL_PUBLIC` and `NEXT_PUBLIC_HORIZON_URL_TESTNET` (#689). Soroban RPC URLs for TESTNET also default to the SDF endpoint but can be overridden. Soroban RPC for PUBLIC is empty by default — you must provide your own provider URL. See [Sequence Number Caching](docs/sequence-numbers.md) for details on how network requests are managed.

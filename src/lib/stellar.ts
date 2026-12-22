@@ -913,45 +913,44 @@ export async function fetchTransactionsForRange(
  * the app loading and the "Confirm" click.
  *
  * We call getNetwork() directly (rather than getCurrentNetwork()) so we can
- * distinguish:
- *   a) getNetwork returns undefined (test mock not set up, or extension
- *      returned no data) → treat as "can't verify, proceed"
- *   b) getNetwork returns a different known network → abort
- *   c) getNetwork rejects (Freighter locked, etc.) → abort with UNKNOWN
+ * name the network the wallet actually reports. The check fails closed (#650):
+ *   a) a different known network, or an unsupported one     → abort, naming it
+ *   b) no data, an empty network name, or an in-band error  → abort as UNKNOWN
+ *   c) getNetwork rejects (extension locked, etc.)           → abort as UNKNOWN
+ * Signing proceeds only when the wallet positively reports `network`.
  */
+const NETWORK_CHANGED = "Network changed in your wallet — please retry.";
+
+function networkChangedError(expected: StellarNetwork, actual: string): Error {
+  return new Error(
+    `${NETWORK_CHANGED} Transaction was built for ${expected} but your wallet is now on ${actual}.`
+  );
+}
+
 async function assertWalletOnExpectedNetwork(network: StellarNetwork): Promise<void> {
+  let netResult: unknown;
   try {
     const { StellarWalletsKit } = await import("@creit.tech/stellar-wallets-kit/sdk");
-    const netResult = await StellarWalletsKit.getNetwork();
-    if (netResult !== undefined && netResult !== null && typeof netResult === "object") {
-      // Check for in-band error (e.g. user declined access)
-      if ("error" in netResult && (netResult as { error?: unknown }).error) {
-        throw new Error(
-          `Network changed in Freighter — please retry. ` +
-          `Transaction was built for ${network} but Freighter is now on UNKNOWN.`
-        );
-      }
-      // Compare the actual reported network
-      const reportedRaw = (netResult as { network?: string }).network;
-      const reported = (reportedRaw ?? "").toUpperCase() as WalletNetworkState;
-      if (reported && reported !== network) {
-        throw new Error(
-          `Network changed in Freighter — please retry. ` +
-          `Transaction was built for ${network} but Freighter is now on ${reported}.`
-        );
-      }
-    }
-    // If netResult is undefined/null, we can't verify the network — proceed
-  } catch (networkErr) {
-    // Re-throw errors we raised ourselves
-    if (networkErr instanceof Error && networkErr.message.includes("Network changed in Freighter")) {
-      throw networkErr;
-    }
-    // getNetwork() itself rejected (Freighter locked, locked extension, etc.)
-    throw new Error(
-      "Network changed in wallet — please retry. " +
-      `Transaction was built for ${network} but wallet is now on UNKNOWN.`
-    );
+    netResult = await StellarWalletsKit.getNetwork();
+  } catch {
+    // getNetwork() itself rejected (extension locked, user declined, etc.)
+    throw networkChangedError(network, "UNKNOWN");
+  }
+
+  if (typeof netResult !== "object" || netResult === null) {
+    throw networkChangedError(network, "UNKNOWN");
+  }
+  // In-band error (e.g. user declined access)
+  if ("error" in netResult && (netResult as { error?: unknown }).error) {
+    throw networkChangedError(network, "UNKNOWN");
+  }
+  const reportedRaw = (netResult as { network?: unknown }).network;
+  const reported = typeof reportedRaw === "string" ? reportedRaw.toUpperCase() : "";
+  if (!reported) {
+    throw networkChangedError(network, "UNKNOWN");
+  }
+  if (reported !== network) {
+    throw networkChangedError(network, reported);
   }
 }
 
@@ -2327,22 +2326,4 @@ export async function getRebateVolume(address: string, network: StellarNetwork):
     console.debug("getRebateVolume failed", error);
     return null;
   }
-}
-
-/**
- * Looks a transaction up by hash. When the link names a network only that one
- * is tried; otherwise the wallet's network is tried first, then the other. (#717, #853)
- */
-export async function findTransactionByHash(
-  hash: string,
-  walletNetwork: StellarNetwork,
-  linkNetwork?: StellarNetwork | null
-): Promise<TransactionDetails | null> {
-  const other: StellarNetwork = walletNetwork === "PUBLIC" ? "TESTNET" : "PUBLIC";
-  const order: StellarNetwork[] = linkNetwork ? [linkNetwork] : [walletNetwork, other];
-  for (const net of order) {
-    const result = await getTransactionByHash(hash, net);
-    if (result) return result;
-  }
-  return null;
 }

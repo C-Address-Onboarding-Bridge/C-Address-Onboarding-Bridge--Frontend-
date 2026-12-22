@@ -39,9 +39,11 @@
 *.swo
 Thumbs.db
 
-# Stray PR description files committed by mistake (#908)
-pr-description*.md
-docs-pr-description*.md
+# Stray PR description files committed by mistake (#908, #1069).
+# Git ignore patterns are case-sensitive and literal, so cover the usual
+# spellings: pr-description.md, PR_DESCRIPTION.md, PR-Description.md, pr_description.md…
+[Pp][Rr][-_][Dd][Ee][Ss][Cc][Rr][Ii][Pp][Tt][Ii][Oo][Nn]*.md
+[Dd][Oo][Cc][Ss][-_][Pp][Rr][-_][Dd][Ee][Ss][Cc][Rr][Ii][Pp][Tt][Ii][Oo][Nn]*.md
 # Percy visual-diff config is not a project dependency (#908)
 .percy.yml
 
@@ -68,7 +70,3 @@ next-env.d.ts
 # Percy / Storybook (not configured — see CONTRIBUTING.md)
 .percy/
 storybook-static/
-
-# pr description scratch files (not part of source)
-pr-description*.md
-docs-pr-description.md

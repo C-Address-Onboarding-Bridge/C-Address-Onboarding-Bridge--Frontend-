@@ -23,18 +23,7 @@ Thank you for contributing to C-Address Bridge. This guide covers the setup, wor
    cp .env.example .env.local
    ```
 
-   See `.env.example` (committed to the repo) for every variable and its description, and the [README environment table](README.md#getting-started) for full documentation. The minimum set to start the dev server:
-
-   | Variable | Required | Description |
-   |---|---|---|
-   | `NEXT_PUBLIC_STELLAR_NETWORK` | Yes | `TESTNET` or `PUBLIC` |
-   | `NEXT_PUBLIC_API_URL` | Yes in production | Base URL of the C-Address Bridge backend. Falls back to a placeholder in dev/test |
-   | `BACKEND_API_KEY` | For backend calls beyond `/health` | The backend's `X-API-Key`, attached server-side only by the proxy routes under `src/app/api/backend/`. **Never** put this in a `NEXT_PUBLIC_*` var |
-   | `NEXT_PUBLIC_BRIDGE_CONTRACT_ID` | No | Soroban bridge contract |
-   | `NEXT_PUBLIC_SOROBAN_RPC_URL_TESTNET` | No | Soroban RPC endpoint for testnet |
-   | `NEXT_PUBLIC_SOROBAN_RPC_URL_PUBLIC` | For mainnet | Soroban RPC endpoint for mainnet |
-   | `NEXT_PUBLIC_MOONPAY_API_KEY` | For onramp | From Moonpay dashboard |
-   | `NEXT_PUBLIC_TRANSAK_API_KEY` | For onramp | From Transak dashboard |
+   The [README environment table](README.md#getting-started) is the single, canonical reference for every variable — it is not duplicated here, so it can't drift. For local development you only need `NEXT_PUBLIC_STELLAR_NETWORK=TESTNET`; note that `npm run build` (which must pass before you push) also needs `NEXT_PUBLIC_API_URL` set (#675), and that onramp work needs the server-only `MOONPAY_SECRET_KEY` / `TRANSAK_SECRET_KEY` in addition to the publishable `NEXT_PUBLIC_*_API_KEY`s. Never give a secret a `NEXT_PUBLIC_` prefix.
 
 3. Run the development server:
 
