@@ -109,6 +109,15 @@ Use conventional commit format:
 - `fix: Correct network-mismatch banner dismissal`
 - `docs: Update README with setup instructions`
 
+## Translations
+
+Adding or fixing translations is a great first contribution. See the **[Translation Contribution Guide](docs/TRANSLATION_GUIDE.md)** for:
+
+- File layout and key naming conventions
+- How to add a new locale
+- Pluralization and variable interpolation
+- How to run the missing-key CI check locally
+
 ## Pull Request Expectations
 
 - **One issue per PR** — Keep PRs focused on a single issue or concern.
