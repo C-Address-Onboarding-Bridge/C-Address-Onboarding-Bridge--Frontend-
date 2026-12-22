@@ -45,7 +45,7 @@
     "@percy/cli": "^1.28.0",
     "storybook": "^8.0.0",
     "tailwindcss": "^4",
-    "typescript": "^5",
+    "typescript": "^7",
     "vitest": "^4.1.10"
   },
   "overrides": {
