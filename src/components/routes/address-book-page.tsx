@@ -53,7 +53,13 @@ export default function AddressBookPage() {
   // row swaps between its display and edit layouts.
   const editLabelInputRef = useRef<HTMLInputElement>(null);
   const editButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const deleteButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const lastEditedId = useRef<string | null>(null);
+  // #1046 — pending-delete for undo: we keep the recipient in state for 5s
+  // before committing the deletion, so the user can undo.
+  const [pendingDelete, setPendingDelete] = useState<SavedRecipient | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (editingId) {
@@ -120,10 +126,39 @@ export default function AddressBookPage() {
   };
 
   const handleDelete = (recipient: SavedRecipient) => {
-    deleteRecipient(recipient.id);
+    // #1046 — stage the delete; commit after 5s so the user can undo
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setPendingDelete(recipient);
     if (editingId === recipient.id) setEditingId(null);
-    refresh();
     setNotice(`Removed "${recipient.label}".`);
+    // Move focus to the next row's delete button, or the list heading if
+    // the list will be empty after this deletion (#1046).
+    const currentRecipients = loadAddressBook();
+    const idx = currentRecipients.findIndex((r) => r.id === recipient.id);
+    const nextId = currentRecipients[idx + 1]?.id ?? currentRecipients[idx - 1]?.id;
+    undoTimerRef.current = setTimeout(() => {
+      deleteRecipient(recipient.id);
+      refresh();
+      setPendingDelete(null);
+      undoTimerRef.current = null;
+      if (nextId) {
+        deleteButtonRefs.current[nextId]?.focus();
+      } else {
+        listHeadingRef.current?.focus();
+      }
+    }, 5000);
+  };
+
+  const handleUndoDelete = () => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
+    setPendingDelete(null);
+    setNotice(`Restored "${pendingDelete?.label}".`);
+    // Return focus to the row's delete button now that it's back
+    if (pendingDelete) {
+      // small delay to let the row re-render
+      setTimeout(() => deleteButtonRefs.current[pendingDelete.id]?.focus(), 50);
+    }
   };
 
   const handleExport = () => {
@@ -248,7 +283,7 @@ export default function AddressBookPage() {
 
       <section aria-labelledby="address-book-list" className="card p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 id="address-book-list" className="text-lg font-semibold">
+          <h2 id="address-book-list" ref={listHeadingRef} tabIndex={-1} className="text-lg font-semibold">
             Saved Recipients ({recipients.length})
           </h2>
           <div className="flex gap-2">
@@ -302,7 +337,9 @@ export default function AddressBookPage() {
           <p className="text-sm text-[var(--text-muted)]">No saved recipients yet.</p>
         ) : (
           <ul className="space-y-2">
-            {recipients.map((recipient) =>
+            {recipients
+              .filter((r) => r.id !== pendingDelete?.id)
+              .map((recipient) =>
               editingId === recipient.id ? (
                 <li key={recipient.id} className="p-3 rounded-lg bg-[var(--surface-2)]">
                   <form onSubmit={handleSaveEdit} className="space-y-2">
@@ -374,6 +411,9 @@ export default function AddressBookPage() {
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      ref={(el) => {
+                        deleteButtonRefs.current[recipient.id] = el;
+                      }}
                       type="button"
                       onClick={() => handleDelete(recipient)}
                       aria-label={`Delete ${recipient.label}`}
@@ -391,6 +431,23 @@ export default function AddressBookPage() {
       </section>
 
       <LiveRegion message={notice} />
+
+      {/* #1046 — undo bar shown for 5 s while the deletion is pending */}
+      {pendingDelete && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-lg text-sm"
+        >
+          <span>Removed &quot;{pendingDelete.label}&quot;</span>
+          <button
+            type="button"
+            onClick={handleUndoDelete}
+            className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-white text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   );
 }

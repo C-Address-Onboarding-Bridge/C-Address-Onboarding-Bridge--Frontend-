@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useHydrated } from '@/hooks/useHydrated';
 import { FEATURE_FLAGS, isFeatureEnabled, getDevOverrides, setDevOverride, clearDevOverride, fetchRemoteFlags } from '@/lib/featureFlags';
 
 interface FeatureFlagContextValue {
@@ -14,12 +15,20 @@ interface FeatureFlagContextValue {
 const FeatureFlagContext = createContext<FeatureFlagContextValue | null>(null);
 
 export function FeatureFlagProvider({ children }: { children: ReactNode }) {
-  const [devOverrides, setDevOverrides] = useState<Record<string, boolean>>(
-    typeof window !== 'undefined' ? getDevOverrides() : {}
-  );
+  // #1045 — always start with {} so the server and hydration renders agree.
+  // Dev overrides are loaded after hydration in the effect below.
+  const [devOverrides, setDevOverrides] = useState<Record<string, boolean>>({});
+  const hydrated = useHydrated();
   // Bumped after the remote fetch resolves so consumers re-render with the
   // served definitions instead of being stuck on the bundled defaults.
   const [, setRemoteVersion] = useState(0);
+
+  // #1045 — load dev overrides from localStorage only on the client, after hydration.
+  useEffect(() => {
+    if (hydrated) {
+      setDevOverrides(getDevOverrides());
+    }
+  }, [hydrated]);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +40,11 @@ export function FeatureFlagProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const isEnabled = (key: string) => isFeatureEnabled(key);
+  // #1045 — return the bundled server answer until hydrated, then the
+  // client's localStorage-backed answer. This keeps server and hydration
+  // renders in agreement.
+  const isEnabled = (key: string) =>
+    hydrated ? isFeatureEnabled(key) : FEATURE_FLAGS[key as keyof typeof FEATURE_FLAGS]?.defaultValue ?? false;
 
   const setOverride = (key: string, enabled: boolean) => {
     setDevOverride(key, enabled);
