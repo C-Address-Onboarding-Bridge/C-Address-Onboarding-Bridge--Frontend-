@@ -41,8 +41,8 @@ function loadScript(): typeof window & {
   };
 } {
   (0, eval)(scriptSource);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return window as any;
+
 }
 
 describe("public/aframp-widget.js", () => {

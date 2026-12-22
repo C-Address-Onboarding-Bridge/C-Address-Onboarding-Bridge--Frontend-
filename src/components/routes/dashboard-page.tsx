@@ -285,9 +285,7 @@ export default function DashboardPage() {
   const [faucetLoading, setFaucetLoading] = useState(false);
   const [faucetMessage, setFaucetMessage] = useState<string | null>(null);
   const [faucetError, setFaucetError] = useState<string | null>(null);
-  // Bumped after a successful faucet request to refetch the balance now. (#1117)
-  const [refreshNonce, setRefreshNonce] = useState(0);
-  const [feeTierStatus, setFeeTierStatus] = useState<FeeTierStatus | null>(null);
+  const [feeTierStatus, setFeeTierStatus] = useState<{ key: string; value: FeeTierStatus | null } | null>(null);
 
   useEffect(() => {
     if (!isConnected || !address) return;
@@ -363,10 +361,14 @@ export default function DashboardPage() {
     };
   }, [isConnected, address, network, isNetworkSupported, refreshNonce]);
 
-  // Chain data is only shown for a network the app actually queried. (#289)
-  const shownTransactions = isNetworkSupported ? transactions : [];
-  const shownBalance = isNetworkSupported ? balance : null;
-  const shownFeeTierStatus = isNetworkSupported ? feeTierStatus : null;
+  // Chain data is only shown for a network the app actually queried (#289),
+  // and only for the account/network it was fetched for (#1042).
+  const shownTransactions =
+    isNetworkSupported && transactions?.key === dataKey ? transactions.value : [];
+  const shownBalance = isNetworkSupported && balance?.key === dataKey ? balance.value : null;
+  const shownFeeTierStatus =
+    isNetworkSupported && feeTierStatus?.key === dataKey ? feeTierStatus.value : null;
+
   const showLoading = loading && isNetworkSupported;
   // Waits ~200ms of continuous loading before the stat card skeletons become
   // visible, so a fast/cached fetch never flashes them. (#485)

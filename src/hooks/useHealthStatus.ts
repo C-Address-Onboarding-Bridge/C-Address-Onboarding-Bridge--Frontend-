@@ -171,5 +171,5 @@ export function useHealthStatus(options: UseHealthStatusOptions = {}): UseHealth
     };
   }, [checkHealth, pollInterval, initialDelay]);
 
-  return { status, isDegraded, isLoading, error, refresh: checkHealth };
+  return { health, isDegraded, isLoading, error, refresh: checkHealth };
 }

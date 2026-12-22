@@ -49,6 +49,7 @@ export default function ReceiptPage() {
 
   useEffect(() => {
     if (!hash) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets fetch state when the route params change
       setLoading(false);
       setNotFound(true);
       return;
@@ -56,6 +57,8 @@ export default function ReceiptPage() {
 
     let cancelled = false;
     setLoading(true);
+
+
     setNotFound(false);
     setError(null);
 

@@ -36,8 +36,17 @@ const eslintConfig = defineConfig([
       "no-console": ["warn", { allow: ["warn", "error"] }],
     },
   },
+  // Node CLI scripts: CommonJS, and printing to stdout is their whole job.
+  {
+    files: ["scripts/**/*.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "no-console": "off",
+    },
+  },
   {
     files: ["**/*.test.tsx", "**/*.test.ts", "**/*.stories.tsx"],
+
     rules: {
       "no-console": "off",
       "@typescript-eslint/no-explicit-any": "off",

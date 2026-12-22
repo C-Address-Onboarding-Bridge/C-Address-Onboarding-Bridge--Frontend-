@@ -9,7 +9,7 @@
     "analyze": "ANALYZE=true next build --webpack",
     "perf:report": "node scripts/performance-report.js",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "cross-env NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "test:e2e": "playwright test",

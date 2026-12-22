@@ -1,6 +1,5 @@
-import React, { memo, useMemo, useState, useEffect, useRef, useCallback } from "react";
-import { useHydrated } from "@/hooks/useHydrated";
-import { ArrowLeftRight, CreditCard, Building2, ExternalLink, Loader2, Copy, Check, X, Search } from "lucide-react";
+import React, { memo, useMemo, useState, useEffect, useRef } from "react";
+import { ArrowLeftRight, CreditCard, Building2, ExternalLink, Copy, Check, X, Search } from "lucide-react";
 import type { BridgeTransactionData, BridgeTransactionStatus } from "@/lib/types";
 import { getExplorerUrl } from "@/lib/stellar";
 import type { StellarNetwork } from "@/lib/types";
@@ -485,10 +484,12 @@ function TransactionHistory({ transactions, loading, network, address, onClaim }
             aria-label="Filter by status"
             className="px-3 py-2 text-sm rounded-lg border border-[var(--border)] bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
           >
-            <option value="all">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="failed">Failed</option>
+            {STATUS_FILTERS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+
           </select>
           <select
             value={assetFilter}

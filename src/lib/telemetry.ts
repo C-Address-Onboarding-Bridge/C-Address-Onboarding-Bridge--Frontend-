@@ -241,6 +241,7 @@ export function captureEvent(
       timestamp: Date.now(),
     });
   } catch (error) {
-    console.debug("Failed to capture event:", error);
+    console.warn("Failed to capture event:", error);
+
   }
 }

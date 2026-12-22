@@ -232,7 +232,7 @@ function FundingWidget({ config }: { config: WidgetConfig }) {
   );
 }
 
-function WidgetPageInner({ allowedOrigins }: { allowedOrigins: readonly string[] }) {
+function WidgetPageInner() {
   const searchParams = useSearchParams();
   const result = parseWidgetConfig(searchParams);
   const parentOrigin = result.ok ? result.config.parentOrigin : null;
@@ -253,7 +253,10 @@ function WidgetPageInner({ allowedOrigins }: { allowedOrigins: readonly string[]
       ancestorOrigins: typeof window !== "undefined" ? window.location.ancestorOrigins || null : null,
       referrer: typeof document !== "undefined" ? document.referrer || null : null,
     };
+    // ancestorOrigins/referrer are only readable in the browser, after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only embedding evidence once per parentOrigin
     setTrusted(isTrustedParentOrigin(parentOrigin, allowedOrigins, evidence));
+
   }, [parentOrigin]);
 
   if (!result.ok) {

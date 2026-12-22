@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useCallback, useSyncExternalStore } from 'react';
-import { useWallet } from '@/components/wallet-provider';
 import Link from 'next/link';
 import { Check, X, ChevronRight } from 'lucide-react';
 
@@ -89,7 +88,6 @@ export function OnboardingChecklist({ steps }: OnboardingChecklistProps) {
     getHydratedSnapshot,
     getServerHydrationSnapshot,
   );
-  const { isConnected } = useWallet();
 
   const completedSteps = steps.map((step, index) => {
     if (stored.completedSteps[index]) return true;

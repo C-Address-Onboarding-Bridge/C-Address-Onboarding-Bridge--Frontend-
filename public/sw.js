@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 /**
  * C-Address Bridge service worker. (#345)
  *

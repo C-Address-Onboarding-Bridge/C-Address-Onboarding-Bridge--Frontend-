@@ -1,8 +1,6 @@
 import {
   TransactionBuilder,
-  Operation,
   BASE_FEE,
-  Networks,
   Asset,
   Horizon,
   rpc,
@@ -13,7 +11,7 @@ import {
   Address,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { isValidContract, isValidEd25519PublicKey } from "./strkey";
+import { isValidEd25519PublicKey } from "./strkey";
 import {
   BRIDGE_CONTRACT_ID,
   HORIZON_URL,
@@ -2323,7 +2321,8 @@ export async function getRebateVolume(address: string, network: StellarNetwork):
     const volume = Number(native);
     return Number.isFinite(volume) ? volume : null;
   } catch (error) {
-    console.debug("getRebateVolume failed", error);
+    console.warn("getRebateVolume failed", error);
+
     return null;
   }
 }
