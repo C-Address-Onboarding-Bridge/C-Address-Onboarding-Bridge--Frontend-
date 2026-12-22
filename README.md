@@ -80,17 +80,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, workflow, and tes
    |---|---|---|
    | `WIDGET_ALLOWED_ORIGINS` | To embed the widget | **Server-only.** Comma-separated absolute origins allowed to frame `/widget` (CSP `frame-ancestors`, #1019). Unset means no third-party origin may embed it |
    | `NEXT_PUBLIC_CEX_BRIDGE_DEPOSIT_ADDRESS` | No | CEX bridge deposit address shown in the CEX routing UI |
-   | `INDEXER_EVENTS_URL` | No | **Server-only.** Activity indexer events endpoint used by `/api/activity`. When unset, `/api/activity` returns `[]` |
-   | `INDEXER_NETWORK` | No | **Server-only.** Network the indexer serves (`TESTNET` or `PUBLIC`). Defaults to `TESTNET` |
-
-   **Feature flags, service worker and build**
-
-   | Variable | Required | Description |
-   |---|---|---|
-   | `NEXT_PUBLIC_FEATURE_FLAGS` | No | Client-side feature flag overrides as comma-separated `id=true\|false` pairs, e.g. `locked_transfers=true,beta_ui=false` (inlined into the bundle — no sensitive values) |
-   | `FEATURE_FLAGS_JSON` | No | **Server-only.** Feature flag overrides as a JSON array of `FeatureFlag` objects. Invalid JSON falls back to the bundled defaults |
-   | `NEXT_PUBLIC_ENABLE_SW` | No | Set to `true` to opt in to the service worker for asset caching. Disabled by default |
-   | `NEXT_PUBLIC_INITIAL_JS_BUDGET_KB` | No | Initial-JS bundle budget in KB (build-time only). Defaults to `700` in `next.config.ts` |
+   | `WIDGET_ALLOWED_ORIGINS` | To embed the widget | Server-only. Comma-separated **exact origins** (e.g. `https://your-dapp.com`; no paths, trailing slashes or wildcards — invalid entries are dropped) allowed to frame `/widget` and be trusted as its `parentOrigin`. Empty means no external site can embed the widget. See [docs/embedding.md](docs/embedding.md) |
+   | `NEXT_PUBLIC_ENABLE_SW` | No | Set to `true` to enable the service worker for asset caching |
+   | `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL for sitemap/robots. Defaults to `http://localhost:3000` |
+   | `NEXT_PUBLIC_TRANSACTION_STATUS_URL` | No | Override the transaction status polling URL. Defaults to `/api/transactions` |
+   | `NEXT_PUBLIC_FEATURE_FLAGS` | No | Client-side feature flag overrides |
+   | `FEATURE_FLAGS_JSON` | No | Server-side feature flag overrides (JSON array of `FeatureFlag` objects) |
+   | `INDEXER_EVENTS_URL` | No | Activity indexer events endpoint (server-side). When unset, `/api/activity` returns `[]` |
+   | `NEXT_PUBLIC_INITIAL_JS_BUDGET_KB` | No | Override bundle budget in KB (build-time only). Defaults to `700` |
+   | `NEXT_PUBLIC_HORIZON_URL_PUBLIC` | No | Override Horizon URL for Mainnet. Defaults to `https://horizon.stellar.org` |
+   | `NEXT_PUBLIC_HORIZON_URL_TESTNET` | No | Override Horizon URL for Testnet. Defaults to `https://horizon-testnet.stellar.org` |
 
    > **Note — Horizon and Soroban RPC endpoints:**
    > Horizon URLs default to `https://horizon.stellar.org` (PUBLIC) or `https://horizon-testnet.stellar.org` (TESTNET) but can be overridden via `NEXT_PUBLIC_HORIZON_URL_PUBLIC` and `NEXT_PUBLIC_HORIZON_URL_TESTNET` (#689). Soroban RPC URLs for TESTNET also default to the SDF endpoint but can be overridden. Soroban RPC for PUBLIC is empty by default — you must provide your own provider URL. See [Sequence Number Caching](docs/sequence-numbers.md) for details on how network requests are managed.

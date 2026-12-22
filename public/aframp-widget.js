@@ -12,10 +12,10 @@
  * that module so the two sides of the contract cannot silently drift apart.
  *
  * Usage:
- *   <div id="caddress-widget"></div>
+ *   <div id="aframp-widget"></div>
  *   <script src="https://<this-app-origin>/aframp-widget.js"></script>
  *   <script>
- *     AframpWidget.mount(document.getElementById("caddress-widget"), {
+ *     AframpWidget.mount(document.getElementById("aframp-widget"), {
  *       widgetOrigin: "https://<this-app-origin>",
  *       address: "C...",        // required: destination C-address
  *       asset: "XLM",           // optional, default "XLM"
@@ -55,9 +55,10 @@
   /**
    * The origin the widget should trust as its parent. We never trust the
    * host page's self-declared value blindly: the widget page cross-checks
-   * `parentOrigin` against `document.referrer`/`location.ancestorOrigins`
-   * (see isAllowedParentOrigin in src/lib/widget.ts). Here we only forward
-   * the host's own origin, which the widget will independently verify.
+   * `parentOrigin` against `document.referrer`/`location.ancestorOrigins` and
+   * the WIDGET_ALLOWED_ORIGINS allowlist (see isTrustedParentOrigin in
+   * src/lib/widget.ts). Here we only forward the host's own origin, which
+   * the widget will independently verify.
    */
   function resolveParentOrigin() {
     return global.location.origin;
@@ -71,7 +72,7 @@
     if (config.theme) url.searchParams.set("theme", config.theme);
     if (config.network) url.searchParams.set("network", config.network);
     // The widget only ever posts results back to this exact origin — see
-    // isMessageFromWidget's counterpart, isAllowedParentOrigin, in
+    // isMessageFromWidget's counterpart, isTrustedParentOrigin, in
     // src/lib/widget.ts. The widget re-derives and cross-checks this value
     // against the real embedding context before trusting it.
     url.searchParams.set("parentOrigin", resolveParentOrigin());
