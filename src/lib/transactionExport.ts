@@ -19,10 +19,18 @@ function csvField(value: string): string {
   return value;
 }
 
-export function buildTransactionsCsv(transactions: BridgeTransactionData[]): string {
+/**
+ * `notesById` is optional (#1175): when omitted, output is byte-for-byte
+ * identical to before this feature existed. When provided, a `notes`
+ * column is appended, escaped the same way as every other field -- a note
+ * is free-form user text, so it gets no special treatment that would let
+ * it break out of its CSV cell.
+ */
+export function buildTransactionsCsv(transactions: BridgeTransactionData[], notesById?: Record<string, string>): string {
   const header = ["id", "type", "status", "amount", "asset", "toAddress", "hash", "timestamp"];
-  const rows = transactions.map((tx) =>
-    [
+  if (notesById) header.push("notes");
+  const rows = transactions.map((tx) => {
+    const fields = [
       tx.id,
       tx.type,
       tx.status,
@@ -31,8 +39,10 @@ export function buildTransactionsCsv(transactions: BridgeTransactionData[]): str
       tx.toAddress,
       tx.hash ?? "",
       new Date(tx.timestamp).toISOString(),
-    ].map((v) => csvField(String(v)))
-  );
+    ];
+    if (notesById) fields.push(notesById[tx.id] ?? "");
+    return fields.map((v) => csvField(String(v)));
+  });
   return [header.join(","), ...rows.map((r) => r.join(","))].join("\n");
 }
 
