@@ -2252,31 +2252,6 @@ export async function getTransactionByHash(
   };
 }
 
-/**
- * Resolve a transaction hash to details, trying the wallet's network first and
- * falling back to the other on 404. When `linkNetwork` is provided, only that
- * network is consulted (#717). Any non-404 error (5xx, 429, network failure)
- * is rethrown so the caller can surface a retryable error instead of polling
- * forever.
- */
-export async function findTransactionByHash(
-  hash: string,
-  walletNetwork: StellarNetwork,
-  linkNetwork: StellarNetwork | null = null,
-): Promise<TransactionDetails | null> {
-  if (linkNetwork) {
-    return getTransactionByHash(hash, linkNetwork);
-  }
-  try {
-    return await getTransactionByHash(hash, walletNetwork);
-  } catch (err) {
-    if (!isHorizonNotFound(err)) throw err;
-    // 404 — try the other network
-    const otherNetwork: StellarNetwork = walletNetwork === "TESTNET" ? "PUBLIC" : "TESTNET";
-    return getTransactionByHash(hash, otherNetwork);
-  }
-}
-
 /* -------------------------------------------------------------------------- */
 /* #673 — Fee-tier rebate lookup (Soroban RPC)                                 */
 /* -------------------------------------------------------------------------- */
