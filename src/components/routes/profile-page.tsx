@@ -7,6 +7,7 @@ import { useWallet } from "@/components/wallet-provider";
 import AvatarUpload from "@/components/avatar-upload";
 import LiveRegion from "@/components/live-region";
 import OnboardingModal from "@/components/OnboardingModal";
+import { TelemetryPreferences } from "@/components/TelemetryPreferences";
 import {
   GUIDED_STEPS,
   ONBOARDING_STORAGE_KEY,
@@ -273,6 +274,8 @@ export default function ProfilePage() {
           </button>
         </div>
       </section>
+
+      <TelemetryPreferences />
 
       <Link
         href="/dashboard"
