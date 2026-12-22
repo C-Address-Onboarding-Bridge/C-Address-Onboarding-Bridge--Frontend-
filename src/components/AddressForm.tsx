@@ -4,6 +4,7 @@ import React, { useState, useCallback, useId, useRef, useEffect } from 'react';
 import { loadAddressBook } from '@/lib/addressBook';
 import { validateStellarAddress } from '@/lib/addressValidation';
 import { useHydrated } from '@/hooks/useHydrated';
+import { AddressScanButton } from '@/components/address-scan-button';
 
 export interface AddressFormProps {
   onSubmit: (address: string) => void;
@@ -151,6 +152,7 @@ export function AddressForm({
             boxSizing: 'border-box',
           }}
         />
+        <AddressScanButton disabled={disabled} onAddress={(scanned) => { setAddress(scanned); setError(undefined); }} />
         {recipients.length > 0 && (
           <datalist id={datalistId} data-testid="address-recipients-list">
             {recipients.map((recipient) => (

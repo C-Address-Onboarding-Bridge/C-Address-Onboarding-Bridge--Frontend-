@@ -23,6 +23,7 @@ import { StatusBanner } from "@/components/status-banner";
 import Navbar from "@/components/navbar";
 import Footer from "@/components/footer";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
+import { SwUpdatePrompt } from "@/components/sw-update-prompt";
 import { OfflineBanner } from "@/components/offline-banner";
 import { ReauthGate } from "@/components/reauth-gate";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
@@ -73,6 +74,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           </div>
           <FeatureFlagPanel />
           <ServiceWorkerRegistrar />
+          <SwUpdatePrompt />
           <OfflineBanner />
           <ReauthGate />
           <WebVitalsReporter />

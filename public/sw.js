@@ -86,7 +86,12 @@ function isCacheableResponse(response) {
 self.addEventListener("install", () => {
   // Nothing is pre-cached: the app shell is content-hashed by Next and a
   // hand-maintained precache list goes stale on every deploy.
-  self.skipWaiting();
+  // Activation is deferred until the page asks for it (#1164) so an update
+  // never swaps assets mid-transaction; see the "message" listener below.
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
