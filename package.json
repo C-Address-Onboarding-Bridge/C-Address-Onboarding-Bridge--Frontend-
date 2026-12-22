@@ -42,6 +42,8 @@
     "eslint-config-next": "16.4.1",
     "husky": "^9.1.7",
     "jsdom": "^29.1.1",
+    "@percy/cli": "^1.28.0",
+    "storybook": "^8.0.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.10"
