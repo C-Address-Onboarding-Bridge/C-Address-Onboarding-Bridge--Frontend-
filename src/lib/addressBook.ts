@@ -58,7 +58,17 @@ export interface SavedRecipient {
   createdAt: number;
   /** Network this recipient was saved on (#693). */
   network: AddressBookNetwork;
+  /**
+   * Optional tags for grouping/filtering (#1183). Omitted entirely (not an
+   * empty array) on any entry saved before this feature existed, so an
+   * existing entry round-trips through `isRenderableRecipient` unaffected.
+   */
+  tags?: string[];
 }
+
+/** A single tag's max length, and the max number of tags per recipient -- both enforced on save/import so a corrupt or malicious import can't bloat storage. */
+export const TAG_MAX_LENGTH = 24;
+export const TAGS_MAX_COUNT = 8;
 
 export type RecipientValidation =
   | { ok: true; label: string; address: string }
@@ -111,6 +121,23 @@ export function validateRecipient(rawLabel: string, rawAddress: string): Recipie
   return { ok: true, label, address: rawAddress.trim() };
 }
 
+/** Normalizes and validates a raw tag list, dropping anything invalid rather than rejecting the whole entry. Enforces `TAG_MAX_LENGTH`/`TAGS_MAX_COUNT` and strips control characters/duplicates. */
+export function normalizeTags(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (!trimmed || trimmed.length > TAG_MAX_LENGTH || hasControlChars(trimmed)) continue;
+    if (seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    tags.push(trimmed);
+    if (tags.length >= TAGS_MAX_COUNT) break;
+  }
+  return tags.length > 0 ? tags : undefined;
+}
+
 /** True when `value` is a saved recipient in the exact shape this module writes. */
 export function isRenderableRecipient(value: unknown): value is SavedRecipient {
   if (typeof value !== "object" || value === null) return false;
@@ -122,6 +149,13 @@ export function isRenderableRecipient(value: unknown): value is SavedRecipient {
   if (typeof v.address !== "string" || !validateStellarAddress(v.address).valid) return false;
   if (typeof v.createdAt !== "number" || !Number.isFinite(v.createdAt)) return false;
   if (v.network !== "mainnet" && v.network !== "testnet") return false;
+  // tags is optional; when present it must already be a normalized, valid
+  // list (not raw untrusted input) -- isRenderableRecipient re-validates
+  // what's already in storage, it does not sanitize on this path.
+  if (v.tags !== undefined) {
+    if (!Array.isArray(v.tags) || v.tags.length > TAGS_MAX_COUNT) return false;
+    if (!v.tags.every((t) => typeof t === "string" && t.length > 0 && t.length <= TAG_MAX_LENGTH && !hasControlChars(t))) return false;
+  }
 
   return true;
 }
@@ -215,115 +249,149 @@ export function loadAddressBook(
   return readRaw(scoped).filter(isRenderableRecipient).filter((r) => r.network === scoped);
 }
 
+/**
+ * Saves a new recipient. Validates and normalises label/address first;
+ * returns null when either is invalid or the write failed (most likely a
+ * quota error), so callers can surface a message instead of silently losing
+ * the entry (#1183: `tags` is optional and independently normalized via
+ * `normalizeTags`, so an invalid/oversized tag never blocks saving the
+ * recipient itself).
+ */
 export function saveRecipient(
   rawLabel: string,
   rawAddress: string,
-  network: AddressBookNetworkInput = currentNetwork()
+  rawTags?: unknown,
+  network: AddressBookNetwork = currentNetwork(),
 ): SavedRecipient | null {
-  const scoped = toAddressBookNetwork(network);
-  const validated = validateRecipient(rawLabel, rawAddress);
-  if (!validated.ok) return null;
+  const validation = validateRecipient(rawLabel, rawAddress);
+  if (!validation.ok) return null;
 
-  const entry: SavedRecipient = {
+  const tags = normalizeTags(rawTags);
+  const recipient: SavedRecipient = {
     id: createRecipientId(),
-    label: validated.label,
-    address: validated.address,
+    label: validation.label,
+    address: validation.address,
     createdAt: Date.now(),
-    network: scoped,
+    network,
+    ...(tags ? { tags } : {}),
   };
 
-  const existing = loadAddressBook(scoped);
-  if (!persist([...existing, entry], scoped)) return null;
-  return entry;
+  const existing = loadAddressBook(network);
+  if (!persist([...existing, recipient], network)) return null;
+  return recipient;
 }
 
+/**
+ * Updates an existing recipient's label/address/tags in place (same id,
+ * same `createdAt`). Returns false (and makes no change) when the id isn't
+ * found, the new label/address is invalid, or the write fails.
+ */
 export function updateRecipient(
   id: string,
   rawLabel: string,
   rawAddress: string,
-  network: AddressBookNetworkInput = currentNetwork()
+  rawTags?: unknown,
+  network: AddressBookNetwork = currentNetwork(),
 ): boolean {
-  const scoped = toAddressBookNetwork(network);
-  const validated = validateRecipient(rawLabel, rawAddress);
-  if (!validated.ok) return false;
+  const validation = validateRecipient(rawLabel, rawAddress);
+  if (!validation.ok) return false;
 
-  const existing = loadAddressBook(scoped);
+  const existing = loadAddressBook(network);
   const index = existing.findIndex((r) => r.id === id);
   if (index === -1) return false;
 
-  const updated = [...existing];
-  updated[index] = {
-    ...updated[index],
-    label: validated.label,
-    address: validated.address,
+  const tags = normalizeTags(rawTags);
+  const updated: SavedRecipient = {
+    ...existing[index],
+    label: validation.label,
+    address: validation.address,
+    ...(tags ? { tags } : { tags: undefined }),
   };
-  return persist(updated, scoped);
+  if (!updated.tags) delete updated.tags;
+
+  const next = [...existing];
+  next[index] = updated;
+  return persist(next, network);
 }
 
-export function deleteRecipient(
-  id: string,
-  network: AddressBookNetworkInput = currentNetwork()
-): boolean {
-  const scoped = toAddressBookNetwork(network);
-  const existing = loadAddressBook(scoped);
-  const next = existing.filter((r) => r.id !== id);
-  if (next.length === existing.length) return false;
-  return persist(next, scoped);
+/** Deletes a recipient by id. A no-op (not an error) if the id isn't found. */
+export function deleteRecipient(id: string, network: AddressBookNetwork = currentNetwork()): void {
+  const existing = loadAddressBook(network);
+  persist(existing.filter((r) => r.id !== id), network);
 }
 
-export function exportAddressBook(
-  network: AddressBookNetworkInput = currentNetwork()
-): string {
+/**
+ * Exports the current network's address book as a JSON string. Tags
+ * round-trip exactly as saved (#1183's "export round-trips" criterion) --
+ * this is the same `SavedRecipient[]` shape `importAddressBook` reads back.
+ */
+export function exportAddressBook(network: AddressBookNetwork = currentNetwork()): string {
   return JSON.stringify(loadAddressBook(network), null, 2);
 }
 
-export function importAddressBook(
-  rawJson: string,
-  network: AddressBookNetworkInput = currentNetwork()
-): boolean {
-  const scoped = toAddressBookNetwork(network);
-  if (typeof rawJson !== "string" || rawJson.length > IMPORT_MAX_FILE_BYTES) return false;
+/**
+ * Imports recipients from a JSON file's text content. Each entry is
+ * independently re-validated (including tags, via `normalizeTags`) and
+ * assigned a fresh id -- an imported id is never trusted or reused, so an
+ * import can never silently overwrite an existing recipient by id
+ * collision. Entries beyond `IMPORT_MAX_ENTRIES` are skipped and counted,
+ * not silently dropped.
+ */
+export function importAddressBook(text: string, network: AddressBookNetwork = currentNetwork()): ImportResult {
+  const result: ImportResult = { imported: 0, skipped: 0, errors: [] };
+
+  if (new TextEncoder().encode(text).length > IMPORT_MAX_FILE_BYTES) {
+    result.errors.push(`File exceeds ${IMPORT_MAX_FILE_BYTES} bytes.`);
+    return result;
+  }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawJson);
+    parsed = JSON.parse(text);
   } catch {
-    return false;
+    result.errors.push("File is not valid JSON.");
+    return result;
   }
-  if (!Array.isArray(parsed)) return false;
+  if (!Array.isArray(parsed)) {
+    result.errors.push("Expected a JSON array of recipients.");
+    return result;
+  }
 
-  const existing = loadAddressBook(scoped);
-  const existingIds = new Set(existing.map((r) => r.id));
-  const accepted: SavedRecipient[] = [];
+  const existing = loadAddressBook(network);
+  const toAdd: SavedRecipient[] = [];
 
-  for (const rawEntry of parsed.slice(0, IMPORT_MAX_ENTRIES)) {
-    if (typeof rawEntry !== "object" || rawEntry === null) continue;
-    const entry = rawEntry as Record<string, unknown>;
-    if (typeof entry.label !== "string" || typeof entry.address !== "string") continue;
-    const validated = validateRecipient(entry.label, entry.address);
-    if (!validated.ok) continue;
-
-    const id =
-      typeof entry.id === "string" && entry.id && !existingIds.has(entry.id)
-        ? entry.id
-        : createRecipientId();
-    const createdAt =
-      typeof entry.createdAt === "number" && Number.isFinite(entry.createdAt)
-        ? entry.createdAt
-        : Date.now();
-
-    const candidate: SavedRecipient = {
-      id,
-      label: validated.label,
-      address: validated.address,
-      createdAt,
-      network: scoped,
-    };
-    if (isRenderableRecipient(candidate)) {
-      accepted.push(candidate);
-      existingIds.add(id);
+  for (const [i, entry] of parsed.entries()) {
+    if (toAdd.length >= IMPORT_MAX_ENTRIES) {
+      result.skipped += parsed.length - i;
+      break;
     }
+    if (typeof entry !== "object" || entry === null) {
+      result.skipped += 1;
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const validation = validateRecipient(typeof record.label === "string" ? record.label : "", typeof record.address === "string" ? record.address : "");
+    if (!validation.ok) {
+      result.skipped += 1;
+      continue;
+    }
+    const tags = normalizeTags(record.tags);
+    toAdd.push({
+      id: createRecipientId(),
+      label: validation.label,
+      address: validation.address,
+      createdAt: Date.now(),
+      network,
+      ...(tags ? { tags } : {}),
+    });
   }
 
-  return persist([...existing, ...accepted], scoped);
+  if (toAdd.length > 0 && persist([...existing, ...toAdd], network)) {
+    result.imported = toAdd.length;
+  } else if (toAdd.length > 0) {
+    result.skipped += toAdd.length;
+    result.errors.push("Couldn't save imported recipients — browser storage may be full.");
+  }
+
+  return result;
 }

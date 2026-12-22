@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { shareReceiptLink } from '@/lib/receiptShare';
 
 interface ReceiptParty {
   label: string;
@@ -102,6 +103,14 @@ export default function ReceiptPage() {
     }
   };
 
+  const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'copied' | 'unavailable'>('idle');
+
+  const handleShare = async () => {
+    if (typeof window === 'undefined') return;
+    const result = await shareReceiptLink(window.location.origin, hash);
+    setShareStatus(result.method === 'share' ? 'shared' : result.method === 'copy' ? 'copied' : 'unavailable');
+  };
+
   if (loading) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-10">
@@ -148,14 +157,30 @@ export default function ReceiptPage() {
 
       <div className="flex items-center justify-between no-print">
         <h1 className="text-xl font-semibold text-gray-900">Transaction receipt</h1>
-        <button
-          type="button"
-          onClick={handleDownload}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          Download PDF
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleShare}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Share
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Download PDF
+          </button>
+        </div>
       </div>
+      {shareStatus !== 'idle' && (
+        <p role="status" className="mt-2 text-xs text-gray-500 no-print">
+          {shareStatus === 'shared' && 'Shared.'}
+          {shareStatus === 'copied' && 'Link copied to clipboard.'}
+          {shareStatus === 'unavailable' && 'Sharing is not available in this browser.'}
+        </p>
+      )}
 
       <dl className="mt-6 divide-y divide-gray-200 rounded-lg border border-gray-200">
         <div className="flex justify-between px-4 py-3">
