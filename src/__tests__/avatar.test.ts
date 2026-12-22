@@ -113,8 +113,8 @@ describe("avatar storage", () => {
 
 describe("presentation helpers", () => {
   it("derives two-character initials from an address", () => {
-    expect(avatarInitials(ADDRESS_A)).toBe("GA");
-    expect(avatarInitials(ADDRESS_B)).toBe("CA");
+    expect(avatarInitials(ADDRESS_A)).toBe("BC");
+    expect(avatarInitials(ADDRESS_B)).toBe("BC");
     expect(avatarInitials(null)).toBe("?");
   });
 

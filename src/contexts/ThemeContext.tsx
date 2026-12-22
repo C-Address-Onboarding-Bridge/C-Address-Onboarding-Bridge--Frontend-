@@ -33,6 +33,8 @@ interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
+  /** Forget the explicit choice and follow the OS preference again. */
+  useSystemTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -54,6 +56,14 @@ function readStoredTheme(): Theme | null {
   const stored = getStorage()?.getItem(THEME_STORAGE_KEY);
   if (stored === 'light' || stored === 'dark') return stored;
   return null;
+}
+
+function clearStoredTheme(): void {
+  try {
+    getStorage()?.removeItem(THEME_STORAGE_KEY);
+  } catch {
+    // Privacy-mode failure: in-memory state still works.
+  }
 }
 
 function writeStoredTheme(theme: Theme): void {
@@ -127,12 +137,31 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setThemeState(next);
   }, []);
 
+  const useSystemTheme = useCallback(() => {
+    clearStoredTheme();
+    const next = resolveInitialTheme();
+    applyTheme(next);
+    setThemeState(next);
+  }, []);
+
+  // Pick up changes made in other tabs (including the key being removed).
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== THEME_STORAGE_KEY) return;
+      const next = resolveInitialTheme();
+      applyTheme(next);
+      setThemeState(next);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const toggleTheme = useCallback(() => {
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [theme, setTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, useSystemTheme }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -149,7 +178,7 @@ export function useTheme(): ThemeContextValue {
     if (process.env.NODE_ENV === 'development') {
       console.warn('useTheme was called outside <ThemeProvider>; theme changes will be ignored.');
     }
-    return { theme: 'dark', toggleTheme: () => {}, setTheme: () => {} };
+    return { theme: 'dark', toggleTheme: () => {}, setTheme: () => {}, useSystemTheme: () => {} };
   }
   return ctx;
 }

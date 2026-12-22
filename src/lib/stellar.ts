@@ -1642,6 +1642,16 @@ export async function requestTestXLM(
     }
 
     if (!response.ok) {
+      // Friendbot answers 400 with op_already_exists for funded accounts. (#1117)
+      if (response.status === 400) {
+        const body = typeof response.text === "function" ? await response.text().catch(() => "") : "";
+        if (body.includes("op_already_exists") || body.toLowerCase().includes("already funded")) {
+          return {
+            success: false,
+            message: "This account is already funded on Testnet, so the faucet can't fund it again. Your balance may just be failing to load; try refreshing.",
+          };
+        }
+      }
       return {
         success: false,
         message: `Faucet request failed (${response.status}). Please try again.`,
