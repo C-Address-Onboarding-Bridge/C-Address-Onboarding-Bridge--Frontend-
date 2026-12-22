@@ -216,3 +216,34 @@ html {
     box-shadow: none !important;
   }
 }
+
+/* Forced-colors / high-contrast mode support (#1204) */
+@media (forced-colors: active) {
+  /* Restore visible outlines for focus indicators stripped by forced-colors */
+  :focus-visible {
+    outline: 2px solid ButtonText !important;
+    outline-offset: 2px !important;
+  }
+
+  /* SVG chart bars: use a system color so they're visible in high-contrast */
+  svg[role="img"] rect {
+    fill: ButtonText !important;
+  }
+
+  /* Status and network badges rely on background color alone — add a border */
+  .badge,
+  [class*="rounded-full"][class*="text-[0.6rem]"] {
+    border: 1px solid ButtonText !important;
+    forced-color-adjust: none;
+  }
+
+  /* Card borders that use CSS vars may disappear — reinforce them */
+  .card {
+    border: 1px solid ButtonText !important;
+  }
+
+  /* Buttons: ensure ButtonText / ButtonFace contrast is maintained */
+  button:not([disabled]) {
+    forced-color-adjust: none;
+  }
+}

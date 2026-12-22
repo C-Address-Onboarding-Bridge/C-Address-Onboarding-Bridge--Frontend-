@@ -106,6 +106,14 @@ const Footer = () => {
                   Stellar
                 </a>
               </li>
+              <li>
+                <PrefetchLink
+                  href="/accessibility"
+                  className="text-sm text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                >
+                  Accessibility
+                </PrefetchLink>
+              </li>
             </ul>
           </div>
         </div>
