@@ -3,7 +3,7 @@
 import { AlertCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useHealthStatus } from '@/hooks/useHealthStatus';
-import { getStatusMessage } from '@/lib/api';
+import { getStatusMessage, STATUS_PAGE_URL } from '@/lib/api';
 
 /**
  * Status banner component for showing service health (#498).
@@ -35,6 +35,13 @@ export function StatusBanner() {
     return null;
   }
 
+  // Link to broader incident information when available (#1191). The URL is
+  // configurable per deployment (NEXT_PUBLIC_STATUS_PAGE_URL) and/or supplied
+  // by the backend per-incident; either may be absent, in which case no link
+  // is shown — this never blocks the rest of the banner from rendering.
+  const statusPageUrl = health?.incidentUrl ?? STATUS_PAGE_URL;
+  const incidentTitle = health?.incidentTitle;
+
   return (
     <div
       className={`fixed top-16 left-0 right-0 z-40 border-b ${
@@ -58,6 +65,17 @@ export function StatusBanner() {
               {severity === 'error' ? 'Service Unavailable' : 'Service Degradation'}
             </p>
             {message && <p className="text-xs mt-0.5">{message}</p>}
+            {incidentTitle && <p className="text-xs mt-0.5 font-medium">{incidentTitle}</p>}
+            {statusPageUrl && (
+              <a
+                href={statusPageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs mt-0.5 underline underline-offset-2 inline-block"
+              >
+                View status page
+              </a>
+            )}
           </div>
         </div>
         <button

@@ -32,7 +32,6 @@ export function useHealthStatus(options: UseHealthStatusOptions = {}): UseHealth
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const isDegradedRef = useRef(false);
   const retainTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -54,7 +53,7 @@ export function useHealthStatus(options: UseHealthStatusOptions = {}): UseHealth
   const checkHealth = useCallback(async () => {
     try {
       const result = await getHealthStatus();
-      setStatus(result);
+      setHealth(result);
       setError(null);
 
       if (result.status === 'unhealthy') {
