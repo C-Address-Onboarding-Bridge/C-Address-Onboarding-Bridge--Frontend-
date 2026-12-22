@@ -34,15 +34,15 @@ When bundle size increases, the build fails with `ERROR in asset size limit: The
    NEXT_PUBLIC_INITIAL_JS_BUDGET_KB=700 npm run build
    ```
 
-2. **Permanently raise the budget** (in `next.config.ts`):
+2. **Permanently raise the budget** (in `src/lib/performance.ts`, which `next.config.ts` imports):
    ```typescript
-   const initialJsBudgetBytes =
-     Number(process.env.NEXT_PUBLIC_INITIAL_JS_BUDGET_KB ?? "700") * 1024;
+   export const DEFAULT_INITIAL_JS_BUDGET_KB = 700;
    ```
    Only do this after optimizing the code and confirming the larger bundle is necessary.
+   A non-numeric, zero or negative `NEXT_PUBLIC_INITIAL_JS_BUDGET_KB` falls back to this default rather than disabling the budget.
 
 3. **Lower the budget** (encouraged as dependencies shrink):
-   - Update the default value in `next.config.ts`
+   - Update `DEFAULT_INITIAL_JS_BUDGET_KB` in `src/lib/performance.ts`
    - Document the optimization work in the commit message
 
 ## Core Web Vitals Targets
