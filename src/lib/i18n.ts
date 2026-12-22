@@ -919,3 +919,68 @@ export function useTranslation(): {
   );
   return { locale, t: translate };
 }
+
+// ---------------------------------------------------------------------------
+// Pluralization — #1198
+//
+// `tp(key, count, vars?)` selects the right plural form for the count using
+// `Intl.PluralRules` (zero/one/two/few/many/other).  Keys are looked up with
+// a `_${form}` suffix first, falling back to `_other`, then to the bare key
+// so existing string keys remain unchanged (backwards compatible).
+//
+// Example translations:
+//   "transactions_one": "1 transaction",
+//   "transactions_other": "{count} transactions",
+//
+// Usage:
+//   tp(locale, 'transactions', 3)           // → "3 transactions" (en)
+//   tp('transactions', 1)                   // uses active locale → "1 transaction"
+// ---------------------------------------------------------------------------
+
+const pluralRulesCache: Partial<Record<Locale, Intl.PluralRules>> = {};
+
+function getPluralRules(locale: Locale): Intl.PluralRules {
+  if (!pluralRulesCache[locale]) {
+    pluralRulesCache[locale] = new Intl.PluralRules(locale);
+  }
+  return pluralRulesCache[locale]!;
+}
+
+/** Translate with pluralization. `count` selects the plural form via `Intl.PluralRules`. */
+export function tp(key: string, count: number, vars?: TranslationVars): string;
+export function tp(locale: Locale, key: string, count: number, vars?: TranslationVars): string;
+export function tp(
+  a: string,
+  b: string | number,
+  c?: number | TranslationVars,
+  d?: TranslationVars,
+): string {
+  let locale: Locale;
+  let key: string;
+  let count: number;
+  let vars: TranslationVars | undefined;
+
+  if (typeof b === 'string') {
+    locale = a as Locale;
+    key = b;
+    count = c as number;
+    vars = d;
+  } else {
+    locale = activeLocale;
+    key = a;
+    count = b;
+    vars = c as TranslationVars | undefined;
+  }
+
+  const rules = getPluralRules(locale);
+  const form = rules.select(count);
+  const mergedVars = { ...vars, count };
+
+  // Try `key_${form}` first, then `key_other`, then bare `key`.
+  const candidates = [`${key}_${form}`, `${key}_other`, key];
+  for (const candidate of candidates) {
+    const raw = lookup(locale, candidate);
+    if (raw !== candidate) return interpolate(raw, mergedVars);
+  }
+  return interpolate(lookup(locale, key), mergedVars);
+}
