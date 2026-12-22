@@ -164,6 +164,20 @@ export interface TranslationSet {
     transaction_failed: string;
     invalid_address: string;
   };
+  footer: {
+    summary: string;
+    protocol: string;
+    resources: string;
+    bridge: string;
+    onramp: string;
+    cex: string;
+    docs: string;
+    github: string;
+    stellar: string;
+    language: string;
+    disclaimer: string;
+    protocolName: string;
+  };
   cex: {
     title: string;
     subtitle: string;
@@ -361,6 +375,20 @@ export const translations: Record<Locale, TranslationSet> = {
       transaction_failed: 'Transaction failed. Please try again.',
       invalid_address: 'The address is not valid.',
     },
+    footer: {
+      summary: 'The onboarding layer for Soroban dApps. Fund any C-address directly from a CEX, fiat onramp, or existing G-address.',
+      protocol: 'Protocol',
+      resources: 'Resources',
+      bridge: 'G → C Bridge',
+      onramp: 'Fiat Onramp',
+      cex: 'CEX Withdrawal',
+      docs: 'Soroban Docs',
+      github: 'GitHub',
+      stellar: 'Stellar',
+      language: 'Language',
+      disclaimer: 'Built for the Stellar Soroban ecosystem. Not financial advice.',
+      protocolName: 'C-Address Bridge Protocol',
+    },
     cex: {
       title: 'CEX Withdrawal Routing',
       subtitle: 'Route your centralized exchange withdrawals directly to a Soroban C-address.',
@@ -503,6 +531,20 @@ export const translations: Record<Locale, TranslationSet> = {
       network_mismatch: 'Cambie a la red correcta.',
       transaction_failed: 'La transacción falló. Inténtelo de nuevo.',
       invalid_address: 'La dirección no es válida.',
+    },
+    footer: {
+      summary: 'La capa de incorporación para dApps de Soroban. Fondea cualquier C-address directamente desde un CEX, una rampa de entrada fiat o una G-address existente.',
+      protocol: 'Protocolo',
+      resources: 'Recursos',
+      bridge: 'Puente G → C',
+      onramp: 'Rampa fiat',
+      cex: 'Retiro desde CEX',
+      docs: 'Documentación de Soroban',
+      github: 'GitHub',
+      stellar: 'Stellar',
+      language: 'Idioma',
+      disclaimer: 'Creado para el ecosistema Stellar Soroban. No es asesoramiento financiero.',
+      protocolName: 'Protocolo C-Address Bridge',
     },
     cex: {
       title: 'Enrutamiento de retiros desde CEX',
@@ -647,6 +689,20 @@ export const translations: Record<Locale, TranslationSet> = {
       transaction_failed: 'La transaction a échoué. Veuillez réessayer.',
       invalid_address: 'L\'adresse n\'est pas valide.',
     },
+    footer: {
+      summary: "La couche d'intégration pour les dApps Soroban. Alimentez n'importe quelle C-address directement depuis un CEX, une passerelle fiat ou une G-address existante.",
+      protocol: 'Protocole',
+      resources: 'Ressources',
+      bridge: 'Pont G → C',
+      onramp: 'Passerelle fiat',
+      cex: 'Retrait depuis un CEX',
+      docs: 'Documentation Soroban',
+      github: 'GitHub',
+      stellar: 'Stellar',
+      language: 'Langue',
+      disclaimer: "Conçu pour l'écosystème Stellar Soroban. Ne constitue pas un conseil financier.",
+      protocolName: 'Protocole C-Address Bridge',
+    },
     cex: {
       title: 'Routage des retraits CEX',
       subtitle: 'Acheminez les retraits de votre plateforme d\'échange centralisée directement vers une adresse C Soroban.',
@@ -789,6 +845,20 @@ export const translations: Record<Locale, TranslationSet> = {
       network_mismatch: 'Mude para a rede correta.',
       transaction_failed: 'A transação falhou. Tente novamente.',
       invalid_address: 'O endereço não é válido.',
+    },
+    footer: {
+      summary: 'A camada de integração para dApps Soroban. Financie qualquer C-address diretamente de uma CEX, de uma rampa fiat ou de uma G-address existente.',
+      protocol: 'Protocolo',
+      resources: 'Recursos',
+      bridge: 'Ponte G → C',
+      onramp: 'Rampa fiat',
+      cex: 'Saque de CEX',
+      docs: 'Documentação do Soroban',
+      github: 'GitHub',
+      stellar: 'Stellar',
+      language: 'Idioma',
+      disclaimer: 'Criado para o ecossistema Stellar Soroban. Não é aconselhamento financeiro.',
+      protocolName: 'Protocolo C-Address Bridge',
     },
     cex: {
       title: 'Roteamento de saques de CEX',
