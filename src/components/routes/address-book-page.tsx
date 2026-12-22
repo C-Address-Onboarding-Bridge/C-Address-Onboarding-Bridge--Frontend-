@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookUser, Download, Pencil, Trash2, Upload, X } from "lucide-react";
 import { truncateAddress } from "@/components/AddressForm";
 import LiveRegion from "@/components/live-region";
+import { EmptyState } from "@/components/empty-state";
 import {
   MAX_IMPORT_BYTES,
   RECIPIENT_LABEL_MAX_LENGTH,
@@ -334,7 +335,14 @@ export default function AddressBookPage() {
         )}
 
         {recipients.length === 0 ? (
-          <p className="text-sm text-[var(--text-muted)]">No saved recipients yet.</p>
+          <EmptyState
+            icon={<BookUser size={32} />}
+            title="No saved recipients yet"
+            description="Add a recipient above so you don't have to paste a full address every time."
+            actionLabel="Add your first recipient"
+            onAction={() => document.getElementById("recipient-label")?.focus()}
+            data-testid="address-book-empty-state"
+          />
         ) : (
           <ul className="space-y-2">
             {recipients
