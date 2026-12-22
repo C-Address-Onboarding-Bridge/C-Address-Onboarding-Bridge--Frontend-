@@ -704,6 +704,7 @@ const Navbar = () => {
                 <button
                   onClick={() => setMobileLangOpen((v) => !v)}
                   aria-expanded={mobileLangOpen}
+                  aria-label={`Language: ${LOCALE_FULL_LABELS[locale]}. ${mobileLangOpen ? "Collapse" : "Expand"} language selector`}
                   className="text-xs text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors"
                 >
                   {LOCALE_FULL_LABELS[locale]}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useId } from 'react';
+import React, { useState, useCallback, useId, useRef, useEffect } from 'react';
 import { loadAddressBook } from '@/lib/addressBook';
 import { validateStellarAddress } from '@/lib/addressValidation';
 import { useHydrated } from '@/hooks/useHydrated';
@@ -39,6 +39,11 @@ export { validateStellarAddress };
  * those pages embeds its own address <input> inside a larger multi-field form
  * and swapping it for this standalone `<form>` needs its own review rather
  * than a blind swap bundled into this compile fix.
+ *
+ * #1206 — on submit failure the error <p> now receives programmatic focus so
+ * screen readers announce it immediately without the user needing to navigate
+ * to it. `aria-invalid` and `aria-describedby` were already present to
+ * associate the error text with its field.
  */
 export function AddressForm({
   onSubmit,
@@ -56,8 +61,18 @@ export function AddressForm({
   // batch-funding list) don't collide on a hard-coded "stellar-address" id.
   const inputId = useId();
   const errorId = useId();
+  // #1206 — ref used to move focus to the error summary on submit failure.
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const recipients = hydrated ? loadAddressBook() : [];
   const matchedRecipient = recipients.find((r) => r.address === address.trim());
+
+  // #1206 — whenever a new error surfaces after a submit attempt, move focus
+  // to the error paragraph so the message is announced immediately.
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.focus();
+    }
+  }, [error]);
 
   // Validation runs on blur, not on every keystroke (#488) — showing an error
   // mid-paste or mid-type would flag characters the user hasn't finished
@@ -94,6 +109,7 @@ export function AddressForm({
       onSubmit(trimmed);
     } else {
       setError(result.error);
+      // Focus moves to the error element via the useEffect above (#1206).
     }
   }, [address, onSubmit]);
 
@@ -167,9 +183,11 @@ export function AddressForm({
       {error && (
         <p
           id={errorId}
+          ref={errorRef}
           data-testid="address-error"
           style={{ color: '#ef4444', fontSize: '13px', marginTop: '6px' }}
           role="alert"
+          tabIndex={-1}
         >
           {error}
         </p>
