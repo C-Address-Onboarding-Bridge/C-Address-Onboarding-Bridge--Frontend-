@@ -1,0 +1,78 @@
+name: Lighthouse CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: "https://api.ci-placeholder.example"
+      # @lhci/cli is run through npx so no dependency is added to package.json.
+      - name: Run Lighthouse CI
+        run: npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
+        continue-on-error: true
+      - name: Upload Lighthouse reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          if-no-files-found: ignore
+      - name: Comment score deltas on the PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const dir = '.lighthouseci';
+            if (!fs.existsSync(dir)) return;
+            const cats = ['performance', 'accessibility', 'best-practices'];
+            const byUrl = {};
+            for (const f of fs.readdirSync(dir).filter((n) => /^lhr-.*\.json$/.test(n))) {
+              const lhr = JSON.parse(fs.readFileSync(`${dir}/${f}`, 'utf8'));
+              const path = new URL(lhr.finalUrl).pathname;
+              (byUrl[path] ||= []).push(lhr);
+            }
+            const avg = (runs, c) =>
+              Math.round((runs.reduce((s, r) => s + (r.categories[c]?.score ?? 0), 0) / runs.length) * 100);
+            // Baseline = scores in the previous comment from this workflow (if any).
+            const marker = '<!-- lighthouse-ci -->';
+            const { data: comments } = await github.rest.issues.listComments({
+              ...context.repo, issue_number: context.issue.number, per_page: 100,
+            });
+            const prev = comments.find((c) => c.body.startsWith(marker));
+            const prevScores = {};
+            if (prev) {
+              for (const m of prev.body.matchAll(/\|\s*`(\/[^`]*)`\s*\|\s*(\d+)[^|]*\|\s*(\d+)[^|]*\|\s*(\d+)/g)) {
+                prevScores[m[1]] = [Number(m[2]), Number(m[3]), Number(m[4])];
+              }
+            }
+            const delta = (now, before) =>
+              before === undefined ? `${now}` : `${now} (${now - before >= 0 ? '+' : ''}${now - before})`;
+            let body = `${marker}\n### Lighthouse scores\n\n| Route | Performance | Accessibility | Best practices |\n|---|---|---|---|\n`;
+            for (const [path, runs] of Object.entries(byUrl)) {
+              const now = cats.map((c) => avg(runs, c));
+              const before = prevScores[path] || [];
+              body += `| \`${path}\` | ${now.map((n, i) => delta(n, before[i])).join(' | ')} |\n`;
+            }
+            body += '\nDeltas compare with the previous run on this PR. Full reports are in the `lighthouse-reports` artifact.';
+            if (prev) await github.rest.issues.updateComment({ ...context.repo, comment_id: prev.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });

@@ -25,6 +25,7 @@ import Footer from "@/components/footer";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
 import { OfflineBanner } from "@/components/offline-banner";
 import { ReauthGate } from "@/components/reauth-gate";
+import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { ReferralCapture } from "@/components/referral-capture";
 import { isReauthRequired } from "@/lib/inactivityTimeout";
 
@@ -74,6 +75,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           <ServiceWorkerRegistrar />
           <OfflineBanner />
           <ReauthGate />
+          <WebVitalsReporter />
         </HelpProvider>
       </WalletProvider>
     </FeatureFlagProvider>
